@@ -1,0 +1,136 @@
+In Remotion, Ellipsis Resolve turns three pulsing dots into a gradient word like "Shipped" followed by a period: the dots pulse like a typing indicator, stretch apart, and a sweep reveals the word, with the last dot landing as the full stop. Use it for a loading-to-done moment in a product or release video.
+
+## How to build this in Remotion
+
+You don't need to wire it up from `interpolate()` and `spring()` by hand. Install the component and pass the word:
+
+```bash
+npx shadcn@latest add @remocn/ellipsis-resolve
+```
+
+One scene with a schedule in `timeline.ts`: the dots pulse until `resolveAt`, stretch, and a bar sweeps over `sweepFrames` to reveal the word. Motion uses `interpolate()` with `Easing` curves, and the dot that becomes the period recolors with `interpolateColors`.
+
+## Good to know
+
+- Length: 94 frames of motion at 30 fps (188 at 60 fps) with the default props. That is the minimum for its `Sequence`; add your own hold on top (the demo plays 131 frames). The Usage example below is a 60 fps composition, so the numbers it hands to Remotion are doubled, see [Frame rate](/docs/getting-started/installation#frame-rate).
+- Gradient: the word has a fixed silk sheen (`#F3D6C0` to `#8A7BFF` in dark, `#14163F` to `#8A7BFF` in light). `accent` colors the period dot; `ink` replaces the sheen with one solid color.
+- The demo composition is 131 frames at 30 fps (262 at 60 fps), which adds a hold after the 94 frames of motion.
+- Installs: `remotion`, `@remotion/google-fonts` from npm, plus the remocn helpers `glide`, `frame-rate`, `timeline`. The shadcn CLI copies the source into your project.
+- Font: loads Instrument Serif itself through `@remotion/google-fonts`. Pass `fontFamily` to use your own face, and load that font in your project.
+
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { EllipsisResolve } from "../lib/remocn/remocn/ellipsis-resolve";
+
+const EllipsisResolveScene = () => (
+  <EllipsisResolve word="Shipped" accent="#3B5BFD" />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="EllipsisResolve"
+    component={EllipsisResolveScene}
+    durationInFrames={262}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+Three dots pulse in turn, stretch apart, and a gradient sweep turns them into the letters of the word, ending on a period. Pass `word` to set the result; it ships light and dark through `theme`.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "word",
+      type: "string",
+      default: "\"Shipped\"",
+      description: "The word the ellipsis resolves into. A period is always appended.",
+      description: "Word the three dots resolve into",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent color (any valid CSS color)",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Solid color for the word and dots, in place of the silk sheen.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Instrument Serif\"",
+      description: "Typeface for the copy. The default is loaded for you; load any other font in your project first.",
+    },
+    {
+      name: "resolveAt",
+      type: "number",
+      default: "40",
+      description: "Frame the typing dots stop pulsing and stretch toward the word.",
+    },
+    {
+      name: "sweepFrames",
+      type: "number",
+      default: "26",
+      description: "Frames the bar takes to sweep across and reveal the word.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "grain",
+      type: "boolean",
+      default: "true",
+      description: "Film grain over the scene.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Ships light and dark palettes",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier",
+    },
+  ]}
+/>
+
+## Common questions
+
+### How can three pulsing dots turn into a gradient word like 'Shipped.' in Remotion?
+
+Install Ellipsis Resolve with `npx shadcn@latest add @remocn/ellipsis-resolve` and pass `word`. The period is added for you.
+
+### Can I change the gradient colors?
+
+Only partly: `accent` sets the period and `ink` makes the word one solid color. The sheen stops live in the copied file.
+
+## Related effects
+
+- [Typewriter](/docs/typography/typewriter): character-by-character text reveal with a deterministic blinking cursor.
+- [Focus Blur Resolve](/docs/typography/focus-blur-resolve): a premium focus pull from heavy blur to crisp text, then a soft blur-out exit.
+- [Typed Split Wipe](/docs/typography/typed-split-wipe): a centered cursorless type build exits through opposing fixed-layout glyph wipes.

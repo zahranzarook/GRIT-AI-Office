@@ -1,0 +1,131 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { StockScrub } from "../lib/remocn/remocn/stock-scrub";
+
+const StockScrubScene = () => <StockScrub ticker="ORBT" name="Orbit Labs" theme="light" />;
+
+export const RemotionRoot = () => (
+  <Composition
+    id="StockScrub"
+    component={StockScrubScene}
+    durationInFrames={540}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+A phone shows a stock page whose price line draws in, then a finger presses and scrubs the chart left and right while the price readout follows. It taps the 1Y tab to morph the chart, then taps Buy to raise a buy sheet. Pass `ticker`, `name`, `series` and `yearSeries`, and `lines` for the headline beside the phone. It has a `theme` prop and ships light and dark (dark by default).
+
+The ground is a live gradients.sh shader (`GshGround`), installed with the component as `@remocn/gsh`. Pick another look with the `ground` preset prop.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "ticker",
+      type: "string",
+      default: "\"RMCN\"",
+      description: "Ticker symbol shown on the stock page.",
+    },
+    {
+      name: "name",
+      type: "string",
+      default: "\"remocn Inc.\"",
+      description: "Company name shown under the ticker.",
+    },
+    {
+      name: "series",
+      type: "number[]",
+      default: "DAY",
+      description: "Intraday prices, open → now. The first value is the open (the dashed baseline).",
+    },
+    {
+      name: "yearSeries",
+      type: "number[]",
+      default: "YEAR",
+      description: "Prices for the 1Y range; rescaled so it ends on the same price as `series`.",
+    },
+    {
+      name: "ctaLabel",
+      type: "string",
+      default: "\"Buy\"",
+      description: "Label of the buy button on the stock page.",
+    },
+    {
+      name: "orderLabel",
+      type: "string",
+      default: "\"Review order\"",
+      description: "Label of the button at the bottom of the buy sheet.",
+    },
+    {
+      name: "logo",
+      type: "React.ReactNode",
+      description: "Replaces the remocn mark.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent color for the buy button and highlights.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Solid fill in place of the gradient ground; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Geist\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier.",
+    },
+    {
+      name: "theme",
+      type: "\"light\" | \"dark\"",
+      default: "\"dark\"",
+      description: "Light or dark palette.",
+    },
+    {
+      name: "lines",
+      type: "[string, string, string, string]",
+      description: "Four lines beside the phone: live, scrub, range, buy.",
+    },
+    {
+      name: "ground",
+      type: "GshPresetId",
+      description: "Gradients.sh preset id for the background shader.",
+    },
+    {
+      name: "groundParams",
+      type: "Partial<GradientParams>",
+      description: "Overrides for the background shader parameters.",
+    },
+  ]}
+/>

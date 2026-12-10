@@ -1,0 +1,146 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { TableFilter } from "../lib/remocn/remocn/table-filter";
+
+const TableFilterScene = () => (
+  <TableFilter
+    title="Companies"
+    filterAttribute="Stage"
+    filterValue="Closed-won"
+    bulkAction="Add to sequence"
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="TableFilter"
+    component={TableFilterScene}
+    durationInFrames={440}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+A table window opens a filter popover and applies `filterValue` to `filterAttribute`, collapsing the list; the cursor then sorts by ARR, checks `selectCount` rows and a bulk-action bar slides up with `bulkAction`, which the cursor hovers and clicks. Pass `rows` (company, domain, stage, arr, owner, lastInteraction, color), `title` and `workspace`. Ships light and dark.
+
+The ground is a live gradients.sh shader (`GshGround`), installed with the component as `@remocn/gsh`. Pick another look with the `ground` preset prop.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "rows",
+      type: "TableRecord[]",
+      default: "DEFAULT_ROWS",
+      description: "Table records: company, domain, stage, arr, owner, lastInteraction, color",
+    },
+    {
+      name: "title",
+      type: "string",
+      default: "\"Companies\"",
+      description: "Table title in the sidebar and header",
+    },
+    {
+      name: "filterAttribute",
+      type: "string",
+      default: "\"Stage\"",
+      description: "Attribute shown in the filter chip",
+    },
+    {
+      name: "filterValue",
+      type: "string",
+      default: "\"Closed-won\"",
+      description: "Stage value rows are filtered by",
+    },
+    {
+      name: "selectCount",
+      type: "number",
+      default: "3",
+      description: "How many remaining rows get selected",
+    },
+    {
+      name: "bulkAction",
+      type: "string",
+      default: "\"Add to sequence\"",
+      description: "Label of the bulk-action button",
+    },
+    {
+      name: "workspace",
+      type: "string",
+      default: "\"remocn\"",
+      description: "Workspace name in the sidebar",
+    },
+    {
+      name: "filterLabel",
+      type: "string",
+      default: "\"Filter\"",
+      description: "Label of the filter button in the toolbar.",
+    },
+    {
+      name: "selectedLabel",
+      type: "string",
+      default: "\"selected\"",
+      description: "Word after the count in the bulk-action bar.",
+    },
+    {
+      name: "theme",
+      type: "\"light\" | \"dark\"",
+      default: "\"light\"",
+      description: "Light or dark palette",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent color for highlights, buttons and progress",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Solid fill in place of the gradient ground; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Onest\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier for the whole timeline",
+    },
+    {
+      name: "ground",
+      type: "GshPresetId",
+      description: "gradients.sh preset id for the backdrop shader",
+    },
+    {
+      name: "groundParams",
+      type: "Partial<GradientParams>",
+      description: "Overrides for the backdrop shader parameters",
+    },
+  ]}
+/>

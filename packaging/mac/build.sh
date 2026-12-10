@@ -1,0 +1,89 @@
+#!/bin/bash
+# Build "GRIT AI Office.app" and a .dmg for one Mac architecture.
+#   bash packaging/mac/build.sh arm64|x86_64
+# Needs: macOS, curl, a Node.js folder in NODE_DIR (the build copies it into the app), GITHUB_TOKEN (optional).
+# No Apple Developer ID yet: the app is ad-hoc signed (required on Apple Silicon), not notarised.
+set -euo pipefail
+ARCH="${1:-$(uname -m)}"
+case "$ARCH" in
+  arm64|aarch64) ARCH=arm64; TRIPLE=aarch64-apple-darwin ;;
+  x86_64|x64) ARCH=x86_64; TRIPLE=x86_64-apple-darwin ;;
+  *) echo "Unknown architecture: $ARCH"; exit 1 ;;
+esac
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+NAME="GRIT AI Office"
+VER="$(python3 -c "import json;print(json.load(open('$ROOT/packaging/version.json'))['version'])")"
+OUT="$ROOT/dist"
+APPB="$OUT/$NAME.app"
+RES="$APPB/Contents/Resources"
+rm -rf "$OUT" && mkdir -p "$APPB/Contents/MacOS" "$RES"
+
+echo "── Python ($TRIPLE)"
+PYURL="$(python3 "$ROOT/packaging/pick_python.py" "$TRIPLE")"
+echo "$PYURL"
+curl -fsSL "$PYURL" | tar -xz -C "$RES"          # → $RES/python
+PY="$RES/python/bin/python3"
+"$PY" -m pip install --no-cache-dir --upgrade pip
+"$PY" -m pip install --no-cache-dir -r "$ROOT/packaging/requirements.txt"
+"$PY" -m pip install --no-cache-dir -r "$ROOT/packaging/requirements-optional.txt" || echo "(optional packages skipped)"
+
+echo "── Node.js"
+: "${NODE_DIR:?Set NODE_DIR to a Node.js folder (with bin/node)}"
+mkdir -p "$RES/runtime"
+cp -R "$NODE_DIR" "$RES/runtime/node"
+"$RES/runtime/node/bin/node" --version
+
+echo "── The office"
+mkdir -p "$RES/app"
+rsync -a --exclude node_modules --exclude 'video-engine/out' --exclude data --exclude .venv --exclude dist --exclude .git \
+  --exclude .github --exclude tests --exclude outputs --exclude '__pycache__' --exclude install.sh "$ROOT/" "$RES/app/"
+"$PY" -m compileall -q "$RES/app" >/dev/null || true
+
+cat > "$APPB/Contents/MacOS/$NAME" <<'SH'
+#!/bin/bash
+R="$(cd "$(dirname "$0")/../Resources" && pwd)"
+export PYTHONDONTWRITEBYTECODE=1
+exec "$R/python/bin/python3" "$R/app/packaging/launcher.py" "$@"
+SH
+chmod +x "$APPB/Contents/MacOS/$NAME"
+
+echo "── Icon"
+ICONSET="$OUT/icon.iconset"; mkdir -p "$ICONSET"
+for s in 16 32 128 256 512; do
+  sips -z $s $s "$ROOT/packaging/assets/icon.png" --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s*2)) $((s*2)) "$ROOT/packaging/assets/icon.png" --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$RES/icon.icns"; rm -rf "$ICONSET"
+
+cat > "$APPB/Contents/Info.plist" <<PL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>$NAME</string>
+  <key>CFBundleDisplayName</key><string>$NAME</string>
+  <key>CFBundleIdentifier</key><string>io.grittech.aioffice</string>
+  <key>CFBundleExecutable</key><string>$NAME</string>
+  <key>CFBundleIconFile</key><string>icon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$VER</string>
+  <key>CFBundleVersion</key><string>$VER</string>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>Talk to your AI office with your voice.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Open apps and save Numbers or Pages copies when you ask the team to.</string>
+</dict></plist>
+PL
+
+echo "── Signing (ad-hoc, no Developer ID yet)"
+codesign --force --deep --sign - "$APPB"
+
+echo "── Disk image"
+STAGE="$OUT/dmg"; mkdir -p "$STAGE"
+cp -R "$APPB" "$STAGE/"
+ln -s /Applications "$STAGE/Applications"
+cp "$ROOT/packaging/mac/How to open.txt" "$STAGE/" 2>/dev/null || true
+DMG="$OUT/GRIT-AI-Office-$VER-mac-$ARCH.dmg"
+hdiutil create -volname "$NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+rm -rf "$STAGE"
+du -sh "$APPB" "$DMG"
+echo "Built $DMG"

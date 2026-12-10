@@ -1,0 +1,13 @@
+[
+ {"id":"hook","visual":"Headline + the three Uiverse controls on the bare matte canvas","animation":"Controls rise in; glossy switch flips, hardware LED turns green, neumorphic button presses","text":"Every switch & button in this video is FREE"},
+ {"id":"library","visual":"Raised plate: 3,000+ UI elements; pills Open source / MIT licensed","animation":"Count 24f; low hit on landing","text":"Uiverse.io / 3,000+"},
+ {"id":"prompt","visual":"ILLUSTRATION: matte black prompt window (code, creator credit, instructions) + neumorphic Copy prompt button","animation":"Pills tick in on the words; cursor click, button takes pressed shadow","text":"Ready-made prompt"},
+ {"id":"picks","visual":"Three raised plates: glossy toggle (Shoh2008), hardware switch (elijahgummer), neumorphic button (adamgiebl)","animation":"Plates enter on the words; each control performs its own animation","text":"I picked three"},
+ {"id":"paste","visual":"Matte black plate: prompt typed, neumorphic Send button","animation":"Keytaps every ~3 characters; cursor click on Send","text":"Pasted into Claude"},
+ {"id":"build","visual":"ILLUSTRATION: matte black Claude window, three rows with hardware switches","animation":"Switch slides 15f, LED red to green","text":"Claude builds it"},
+ {"id":"result","visual":"Well (engraved plate): 3 prompts, 3 components, 0 hand-written CSS with glossy switches","animation":"Counters 14f; low hit; switches flip on","text":"The result"},
+ {"id":"trick","visual":"Raised plate with inset pills: free design + AI = working UI","animation":"Rows rise in on the words","text":"That's the trick"},
+ {"id":"license","visual":"Raised plate: glossy switch flips on, MIT license pill","animation":"Switch 8f; pop on pill","text":"Keep the creator's credit"},
+ {"id":"paid","visual":"Two matte black plates: Uiverse (Free, green LED) and Claude Code (paid plan or API, red LED)","animation":"Switch flips on plate 1; plate 2 stays off","text":"Free / Paid plan or API account"},
+ {"id":"cta","visual":"Raised plate with neumorphic Follow button; Links in description pill","animation":"Cursor click, pressed shadow","text":"Follow for more AI tool tricks"}
+]

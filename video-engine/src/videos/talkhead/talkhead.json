@@ -1,0 +1,11 @@
+{
+ "duration": 30,
+ "words": [],
+ "panels": [],
+ "scenes": [],
+ "person": {
+  "src": "talkhead/person.webm"
+ },
+ "grain": "talkhead/grain.png",
+ "brand": ""
+}

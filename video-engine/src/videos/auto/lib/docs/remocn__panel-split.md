@@ -1,0 +1,154 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { PanelSplit } from "../lib/remocn/remocn/panel-split";
+
+const PanelSplitScene = () => (
+  <PanelSplit
+    name="Mara Okafor"
+    role="Motion designer"
+    headline={["Driven by motion,", "obsessed with", "the seamless."]}
+    images={["/work/a.jpg", "/work/b.jpg", "/work/c.jpg"]}
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="PanelSplit"
+    component={PanelSplitScene}
+    durationInFrames={288}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+A single hero panel with the `name`, `role` and `headline` lines splits into four panels. They fill with a case-study image and `caption`, a `question` with `body` text, and a reel panel that floods with color and fans out preview cards. Pass your own `images`; the defaults are `staticFile` images from the Remocn repo. It ships light and dark through `theme`.
+
+The ground is a live gradients.sh shader (`GshGround`), installed with the component as `@remocn/gsh`. Pick another look with the `ground` preset prop.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "images",
+      type: "string[]",
+      description: "Image URLs for the panels. Defaults to repo-only files.",
+    },
+    {
+      name: "name",
+      type: "string",
+      default: "\"Mara Okafor\"",
+      description: "Person or studio name on the hero panel.",
+    },
+    {
+      name: "role",
+      type: "string",
+      default: "\"Motion designer\"",
+      description: "Role line under the name.",
+    },
+    {
+      name: "headline",
+      type: "string[]",
+      description: "Headline lines on the hero panel.",
+    },
+    {
+      name: "question",
+      type: "string",
+      default: "\"What if every launch felt this good?\"",
+      description: "Question text on the third panel.",
+    },
+    {
+      name: "body",
+      type: "string",
+      default: "\"A studio practice built on timing, rhythm and the frames in between.\"",
+      description: "Body text under the question.",
+    },
+    {
+      name: "caption",
+      type: "string",
+      default: "\"Horizon, brand film\"",
+      description: "Caption under the case-study image.",
+    },
+    {
+      name: "labels",
+      type: "string[]",
+      description: "Short header labels for the four panels.",
+    },
+    {
+      name: "location",
+      type: "string",
+      default: "\"Lisbon\"",
+      description: "City in the first panel's header.",
+    },
+    {
+      name: "ctaLabel",
+      type: "string",
+      default: "\"Play reel\"",
+      description: "Label of the play button in the last panel.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Color scheme. Ships light and dark.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent color of the final flood.",
+    },
+    {
+      name: "panel",
+      type: "string",
+      description: "Panel background color. Defaults depend on theme.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color of the name, first headline line and question; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Solid fill in place of the gradient ground; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Instrument Sans\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "ground",
+      type: "GshPresetId",
+      description: "Shader preset id for the animated background.",
+    },
+    {
+      name: "groundParams",
+      type: "Partial<GradientParams>",
+      description: "Partial shader parameters that override the ground preset.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier for the whole timeline.",
+    },
+  ]}
+/>

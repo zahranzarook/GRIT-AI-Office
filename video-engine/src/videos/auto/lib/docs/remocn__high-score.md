@@ -1,0 +1,119 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { HighScore } from "../lib/remocn/remocn/high-score";
+
+const HighScoreScene = () => <HighScore player="YOU" playerScore={999990} flash="NEW HIGH SCORE" />;
+
+export const RemotionRoot = () => (
+  <Composition
+    id="HighScore"
+    component={HighScoreScene}
+    durationInFrames={330}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+A pixel-font leaderboard slides in, then a new score races up the table, shoving each row down as it overtakes it. At the top the score lands with a shake, the initials type in behind a block cursor and a flash line slams in before the logo rises. Pass `rows` for the existing scores, plus `player`, `playerScore` and `flash` to make it yours. It ships light and dark through the `theme` prop.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "rows",
+      type: "HighScoreEntry[]",
+      description: "The table before the new run, best first. Up to five rows are shown.",
+    },
+    {
+      name: "player",
+      type: "string",
+      default: "\"RMC\"",
+      description: "Initials typed in once the new score lands at the top.",
+    },
+    {
+      name: "playerScore",
+      type: "number",
+      default: "999990",
+      description: "The new score. Should beat the current #1.",
+    },
+    {
+      name: "title",
+      type: "string",
+      default: "\"HIGH SCORES\"",
+      description: "Small table title shown before the flash.",
+    },
+    {
+      name: "flash",
+      type: "string",
+      default: "\"NEW HIGH SCORE\"",
+      description: "The flash that replaces the title once the initials are in.",
+    },
+    {
+      name: "columns",
+      type: "[string, string, string]",
+      default: "[\"RANK\", \"NAME\", \"SCORE\"]",
+      description: "Column labels over the table: rank, name and score.",
+    },
+    {
+      name: "stagger",
+      type: "number",
+      default: "3",
+      description: "Frames between rows as the table slides in.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Small cursor block while the initials are typed.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Silkscreen\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "logo",
+      type: "React.ReactNode",
+      description: "Replaces the remocn mark.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Ships light and dark.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier; 1 is the designed pace.",
+    },
+  ]}
+/>

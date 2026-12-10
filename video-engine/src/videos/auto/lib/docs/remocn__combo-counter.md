@@ -1,0 +1,104 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { ComboCounter } from "../lib/remocn/remocn/combo-counter";
+
+const ComboCounterScene = () => (
+  <ComboCounter
+    hits={["Captions", "Transitions", "Charts", "Templates"]}
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="ComboCounter"
+    component={ComboCounterScene}
+    durationInFrames={264}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+Feature names hit one after another with a star flash and slash, each hit faster than the last, while a combo meter on the left counts up and its rating swaps from Nice to Great to PERFECT. After the final hit the frame flashes, the meter glides to the centre as a poster with a gradient number, and the logo rises in. Pass `hits` and optionally `ratings`. It ships light and dark through the `theme` prop.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "hits",
+      type: "string[]",
+      description: "One hit per feature, in order. The combo count is the number of hits landed.",
+    },
+    {
+      name: "ratings",
+      type: "ComboRating[]",
+      description: "Ratings, swapped in as the count passes `from`. The last one is the poster's.",
+    },
+    {
+      name: "hitLabel",
+      type: "string",
+      default: "\"HIT\"",
+      description: "Big word next to the count.",
+    },
+    {
+      name: "comboLabel",
+      type: "string",
+      default: "\"COMBO\"",
+      description: "Small caps label under the hit label.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Small marker next to the rating.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Saira\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "logo",
+      type: "React.ReactNode",
+      description: "Replaces the remocn mark.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Ships light and dark.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier; 1 is the designed pace.",
+    },
+  ]}
+/>

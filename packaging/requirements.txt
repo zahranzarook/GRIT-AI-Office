@@ -1,0 +1,12 @@
+# Bundled with the app (everything the office needs out of the box)
+ddgs
+python-docx
+openpyxl
+numpy
+soundfile
+scipy
+pillow
+edge-tts
+imageio-ffmpeg
+keyring
+pywebview; sys_platform == "darwin"

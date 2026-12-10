@@ -1,0 +1,103 @@
+In Remotion, Squeeze In reveals a word one character at a time, and as the last letter lands the whole word squeezes its letter gaps together and settles tighter. Use it for a wordmark, brand name or short title that should arrive cleanly, with no blur or bounce.
+
+## Good to know
+
+- Length: 34 frames of motion at 30 fps (68 at 60 fps) with the default props. That is the minimum for its `Sequence`; add your own hold on top. The Usage example below is a 60 fps composition, so the numbers it hands to Remotion (`durationInFrames`, `Sequence` lengths) are doubled. The component's own props counted in frames stay in 30 fps frames at any frame rate, see [Frame rate](/docs/getting-started/installation#frame-rate).
+- Installs: `remotion` from npm, plus the remocn helpers `frame-rate`, `timeline`. The shadcn CLI copies the source into your project.
+- Font: Geist Sans through the `--font-geist-sans` CSS variable, with a system sans fallback. The font is set inline, so change it in the copied file; a `className` font does not override an inline style.
+
+## Usage
+
+The word is uncovered by an invisible wipe travelling left to right — as if a background-colored rectangle slides off the text, revealing character after character. Once the wipe clears the last character, every letter gap compresses leftward toward the first character simultaneously — one unified gap, so the word reads as settling tighter against its first letter. Motion profile measured frame-by-frame from the reference footage.
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { SqueezeIn } from "../lib/remocn/remocn/squeeze-in";
+
+const SqueezeInScene = () => <SqueezeIn text="Remocn" />;
+
+export const RemotionRoot = () => (
+  <Composition
+    id="SqueezeIn"
+    component={SqueezeInScene}
+    durationInFrames={120}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+### With Backdrop
+
+The component renders transparent — supply the background via `Backdrop`. It ships single-theme; edit the copied file to re-theme colors.
+
+```tsx
+import { Composition } from "remotion";
+import { SqueezeIn } from "../lib/remocn/remocn/squeeze-in";
+import { Backdrop } from "../lib/remocn/remocn/backdrop";
+
+const SqueezeInScene = () => (
+  <Backdrop fill={{ type: "color", value: "#09090b" }}>
+    <SqueezeIn text="Remocn" color="#fafafa" />
+  </Backdrop>
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="SqueezeIn"
+    component={SqueezeInScene}
+    durationInFrames={120}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "text",
+      type: "string",
+      required: true,
+      description: "The text to assemble",
+    },
+    {
+      name: "fontSize",
+      type: "number",
+      default: "72",
+      description: "Font size in pixels",
+    },
+    {
+      name: "stagger",
+      type: "number",
+      default: "3",
+      description: "Frames of wipe travel per character; total reveal lasts stagger times the character count",
+    },
+    {
+      name: "squeeze",
+      type: "number",
+      default: "0.03",
+      description: "Extra gap between characters in em, collapsed to zero as one when the last character lands",
+    },
+    {
+      name: "color",
+      type: "string",
+      default: "\"#171717\"",
+      description: "Text color (any valid CSS color)",
+    },
+    {
+      name: "fontWeight",
+      type: "number",
+      default: "400",
+      description: "CSS font-weight",
+    },
+    {
+      name: "className",
+      type: "string",
+      description: "Optional className passed to the underlying span",
+    },
+  ]}
+/>

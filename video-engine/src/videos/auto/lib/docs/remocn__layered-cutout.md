@@ -1,0 +1,118 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { LayeredCutout } from "../lib/remocn/remocn/layered-cutout";
+
+const LayeredCutoutScene = () => (
+  <LayeredCutout
+    tagline="Launch films, cut from components."
+    layers={5}
+    theme="light"
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="LayeredCutout"
+    component={LayeredCutoutScene}
+    durationInFrames={340}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+Between 4 and 6 cut sheets part in depth while the camera pushes through them. The innermost sheet, cut from gradient paper, ends up framing the core, where the logo and the `tagline` surface. Pass a `logo` node and your `tagline`; it ships light (card stock) and dark (charcoal) and the camera move ends at frame 140.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "tagline",
+      type: "string",
+      default: "\"Launch films, cut from components.\"",
+      description: "Small line under the logo; pass an empty string to hide",
+    },
+    {
+      name: "logo",
+      type: "React.ReactNode",
+      description: "Replaces the Remocn logo on the core sheet",
+    },
+    {
+      name: "layers",
+      type: "number",
+      default: "5",
+      description: "Number of cut sheets in front of the core, 4 to 6",
+    },
+    {
+      name: "accentLayer",
+      type: "number",
+      description: "Which sheet, 0 at the front, is cut from gradient paper",
+    },
+    {
+      name: "push",
+      type: "number",
+      default: "132",
+      description: "Frames the camera takes to dolly through the cuts.",
+    },
+    {
+      name: "depthBlur",
+      type: "number",
+      default: "1",
+      description: "Strength of the blur on sheets near the camera; 0 keeps every sheet sharp.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Hanken Grotesk\"",
+      description: "Typeface for the tagline. Load the font in your project first.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "grain",
+      type: "boolean",
+      default: "true",
+      description: "Film grain over the scene.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback multiplier for the whole timeline",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"light\"",
+      description: "Light card stock or dark charcoal stock",
+    },
+    {
+      name: "accent",
+      type: "string",
+      description: "Accepted for parity; the gradient paper is the accent",
+    },
+  ]}
+/>

@@ -1,0 +1,38 @@
+{
+ "w": 1080,
+ "h": 1920,
+ "fps": 30,
+ "duration": 30,
+ "layers": [],
+ "captions": {
+  "y": 0.46,
+  "size": 0.05,
+  "color": "#E9ECE7",
+  "highlight": "#83A94B",
+  "box": "#171C18",
+  "stroke": "",
+  "case": "upper",
+  "font": "sans",
+  "weight": 800,
+  "animation": "karaoke",
+  "groups": []
+ },
+ "sfx": [],
+ "audio": [],
+ "speaker": {
+  "src": "studio/speaker.webm",
+  "box": [
+   0.1,
+   0.52,
+   0.8,
+   0.45
+  ],
+  "fit": "cover",
+  "shadow": true,
+  "front": true,
+  "zooms": []
+ },
+ "background": {
+  "color": "#101211"
+ }
+}

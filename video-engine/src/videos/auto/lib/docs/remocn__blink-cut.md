@@ -1,0 +1,121 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { BlinkCut } from "../lib/remocn/remocn/blink-cut";
+
+const BlinkCutScene = () => (
+  <BlinkCut
+    words={["Cut", "Fast", "Loud", "Snap"]}
+    framesPerWord={6}
+    brand="remocn"
+    line="Launch films, built in Remotion."
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="BlinkCut"
+    component={BlinkCutScene}
+    durationInFrames={300}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+Words cut in one per beat in changing sizes, positions and backgrounds, then the frame cuts to the closing lockup with a one-line tagline. Pass `words` (strings, or objects to set layout, ground and beats), `framesPerWord`, `brand` and `line`. The cut part lasts `words.length` times `framesPerWord` frames and the lockup settles about 18 frames after it. Ships light and dark.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "words",
+      type: "Array<string | BlinkWord>",
+      default: "DEFAULT_WORDS",
+      description: "Words to cut through; strings or objects with layout, ground and beats.",
+    },
+    {
+      name: "framesPerWord",
+      type: "number",
+      default: "6",
+      description: "Frames per beat; 5 to 7 reads at speed without strobing.",
+    },
+    {
+      name: "brand",
+      type: "string",
+      default: "\"remocn\"",
+      description: "Wordmark on the closing lockup.",
+    },
+    {
+      name: "line",
+      type: "string",
+      default: "\"Launch films, built in Remotion.\"",
+      description: "One line under the wordmark; empty hides it.",
+    },
+    {
+      name: "logo",
+      type: "React.ReactNode",
+      description: "Mark that replaces the default in the closing lockup.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent colour for the mark and highlights; any CSS colour.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Bricolage Grotesque\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "fontWeight",
+      type: "number",
+      default: "500",
+      description: "Weight of the big words and the wordmark.",
+    },
+    {
+      name: "drift",
+      type: "boolean",
+      default: "true",
+      description: "Slow push on each cut while it holds.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback multiplier for the whole timeline; 1 is normal speed.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Dark or light palette and ground.",
+    },
+  ]}
+/>

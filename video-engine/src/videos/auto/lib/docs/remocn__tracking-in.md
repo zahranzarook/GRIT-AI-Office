@@ -1,0 +1,83 @@
+In Remotion, Tracking In collapses the letter spacing of a title from wide to normal while the blur clears, with a springy feel, and moves all the letters together as one unit. Use it for a title or brand name that should feel like it is focusing into place.
+
+## Good to know
+
+- Length: 90 frames of motion at 30 fps (180 at 60 fps) with the default props. That is the minimum for its `Sequence`; add your own hold on top. The Usage example below is a 60 fps composition, so the numbers it hands to Remotion (`durationInFrames`, `Sequence` lengths) are doubled. The component's own props counted in frames stay in 30 fps frames at any frame rate, see [Frame rate](/docs/getting-started/installation#frame-rate).
+- Installs: `remotion` from npm, plus the remocn helpers `frame-rate`, `timeline`. The shadcn CLI copies the source into your project.
+- Font: Geist Sans through the `--font-geist-sans` CSS variable, with a system sans fallback. The font is set inline, so change it in the copied file; a `className` font does not override an inline style.
+- The motion runs on Remotion's `spring()`; `startTracking` (in em) and `startBlur` (in px) set where it starts.
+
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { TrackingIn } from "../lib/remocn/remocn/tracking-in";
+
+const TrackingInScene = () => (
+  <TrackingIn text="REMOCN" startTracking={0.6} startBlur={14} />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="TrackingIn"
+    component={TrackingInScene}
+    durationInFrames={180}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "text",
+      type: "string",
+      required: true,
+      description: "The text to animate",
+    },
+    {
+      name: "startTracking",
+      type: "number",
+      default: "0.5",
+      description: "Initial letter-spacing in em. Animates down to -0.03em.",
+    },
+    {
+      name: "startBlur",
+      type: "number",
+      default: "12",
+      description: "Initial blur radius in pixels. Animates down to 0.",
+    },
+    {
+      name: "fontSize",
+      type: "number",
+      default: "96",
+      description: "Font size in pixels",
+    },
+    {
+      name: "fontWeight",
+      type: "number",
+      default: "700",
+      description: "CSS font-weight",
+    },
+    {
+      name: "color",
+      type: "string",
+      default: "\"#171717\"",
+      description: "Text color (any valid CSS color)",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier (1 = normal, 2 = twice as fast)",
+    },
+    {
+      name: "className",
+      type: "string",
+      description: "Optional className passed to the underlying span",
+    },
+  ]}
+/>

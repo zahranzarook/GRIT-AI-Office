@@ -1,0 +1,117 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { Rsvp } from "../lib/remocn/remocn/rsvp";
+
+const RsvpScene = () => (
+  <Rsvp
+    headline="You are invited."
+    fields={[
+      { label: "What", value: "The 2.0 launch film" },
+      { label: "When", value: "Tuesday, 9 AM" },
+    ]}
+    rsvp="acme.dev/launch"
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="Rsvp"
+    component={RsvpScene}
+    durationInFrames={360}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+The `headline` rises word by word, then rows of label and value (the `fields`) build below it, ending on an accent row labeled `rsvpLabel` that shows the `rsvp` text and pulls focus as the other rows dim. The default `rsvp` is a Remocn install command, so pass your own link or command. It ships light and dark.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "headline",
+      type: "string",
+      default: "\"You’re invited.\"",
+      description: "Large invitation line at the top.",
+    },
+    {
+      name: "fields",
+      type: "{ label: string; value: string }[]",
+      default: "DEFAULT_FIELDS",
+      description: "Label and value rows shown under the headline.",
+    },
+    {
+      name: "rsvpLabel",
+      type: "string",
+      default: "\"RSVP\"",
+      description: "Label of the final, accent-colored row.",
+    },
+    {
+      name: "rsvp",
+      type: "string",
+      default: "\"npx shadcn add @remocn/whip-pan\"",
+      description: "Text of the final row, such as a link or command; empty hides the row.",
+    },
+    {
+      name: "fontWeight",
+      type: "number",
+      default: "500",
+      description: "Weight of the headline.",
+    },
+    {
+      name: "stagger",
+      type: "number",
+      default: "4",
+      description: "Frames between headline words as they rise in.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      description: "Color of the labels and the final row.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Lexend\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier for the whole timeline.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Light or dark palette.",
+    },
+  ]}
+/>

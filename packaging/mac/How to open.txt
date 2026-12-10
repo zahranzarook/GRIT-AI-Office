@@ -1,0 +1,9 @@
+GRIT AI Office — opening it the first time
+
+1. Drag "GRIT AI Office" into the Applications folder.
+2. Open Applications, right-click "GRIT AI Office" and choose Open, then press Open again.
+   If macOS says it can't be opened: open System Settings › Privacy & Security, scroll down
+   and press "Open Anyway" next to GRIT AI Office.
+3. The setup screens guide you through the rest.
+
+You only need to do this once.

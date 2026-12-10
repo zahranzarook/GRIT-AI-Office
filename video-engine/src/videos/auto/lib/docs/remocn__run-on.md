@@ -1,0 +1,114 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { RunOn } from "../lib/remocn/remocn/run-on";
+
+const RunOnScene = () => (
+  <RunOn
+    text="Open the old project and relink the fonts and nudge every keyframe and render and spot a typo and render it all again"
+    promise="Or change one line."
+    highlight="one line"
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="RunOn"
+    component={RunOnScene}
+    durationInFrames={400}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+The `text` runs in word by word at an accelerating pace, joiner words like and dimmed, and scrolls up as it fills the frame. A final accent full stop slams in, the wall drains away, and the stop slides down to end the `promise` line, whose `highlight` phrase lights up. Pass a long `text` without its final period, plus `promise` and `highlight`. It ships light and dark.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "text",
+      type: "string",
+      default: "\"Open last year’s project and relink the fonts and nudge every keyframe and render and spot a typo and render it all again\"",
+      description: "Long sentence to run on; its trailing punctuation is removed.",
+    },
+    {
+      name: "promise",
+      type: "string",
+      default: "\"Or change one line.\"",
+      description: "Short line that follows once the long sentence drains away.",
+    },
+    {
+      name: "highlight",
+      type: "string",
+      default: "\"one line\"",
+      description: "Phrase inside promise that turns accent-colored.",
+    },
+    {
+      name: "joiners",
+      type: "string[]",
+      default: "[\"and\", \"then\"]",
+      description: "Words dimmed within the run-on, such as and or then.",
+    },
+    {
+      name: "hold",
+      type: "number",
+      default: "16",
+      description: "Frames the full stop holds before the sentence drains away.",
+    },
+    {
+      name: "fontWeight",
+      type: "number",
+      default: "500",
+      description: "Weight of the copy.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      description: "Color of the full stop and highlight; overrides the theme accent.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"DM Sans\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier for the whole timeline.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Light or dark palette.",
+    },
+  ]}
+/>

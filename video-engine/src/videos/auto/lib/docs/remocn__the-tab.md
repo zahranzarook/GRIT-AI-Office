@@ -1,0 +1,108 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { TheTab } from "../lib/remocn/remocn/the-tab";
+
+const TheTabScene = () => <TheTab items={[{ item: "Every component" }, { item: "Every template" }]} price="$0" total="one Sunday morning." />;
+
+export const RemotionRoot = () => (
+  <Composition
+    id="TheTab"
+    component={TheTabScene}
+    durationInFrames={340}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+A receipt builds line by line, each item joined to its price by a dotted leader; a rule draws under the list and the total lands word by word in the accent color. Pass `items` (each `{ item, price? }`), `price` as the default per-line price, and `totalLabel` with `total`. The row pacing stretches to the composition length, so give it about 170 frames. It ships light and dark through `theme`.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "items",
+      type: "TheTabItem[]",
+      default: "DEFAULT_ITEMS",
+      description: "Receipt rows; each has an item name and an optional price.",
+    },
+    {
+      name: "price",
+      type: "string",
+      default: "\"$0\"",
+      description: "Default price shown on rows without their own.",
+    },
+    {
+      name: "totalLabel",
+      type: "string",
+      default: "\"Total\"",
+      description: "Label for the total line.",
+    },
+    {
+      name: "total",
+      type: "string",
+      default: "\"one Sunday morning.\"",
+      description: "Total text that lands word by word.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      description: "Color of the total; defaults to the theme accent.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Stage background color; overrides the theme ground.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Albert Sans\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "stagger",
+      type: "number",
+      default: "5",
+      description: "Frames between words of the total as it lands.",
+    },
+    {
+      name: "leaders",
+      type: "boolean",
+      default: "true",
+      description: "Dotted leader line between each item and its price.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Light or dark palette.",
+    },
+  ]}
+/>

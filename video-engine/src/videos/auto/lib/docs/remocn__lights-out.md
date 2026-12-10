@@ -1,0 +1,108 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { LightsOut } from "../lib/remocn/remocn/lights-out";
+
+const LightsOutScene = () => (
+  <LightsOut title="SHIP IT." beat={10} hold={24} accent="#3B5BFD" />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="LightsOut"
+    component={LightsOutScene}
+    durationInFrames={224}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+Five lights light up on the beat, hold, then go out and the headline slams in with a camera push and an accent period. Pass `title` (set in capitals), `beat` for the light interval and `hold` for the pause before they go out; it ships light and dark through `theme`.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "title",
+      type: "string",
+      default: "\"SHIP IT.\"",
+      description: "Headline that slams in the instant the lights go out. Set in caps.",
+      description: "Headline slammed in after the lights go out",
+    },
+    {
+      name: "beat",
+      type: "number",
+      default: "10",
+      description: "Frames between two lights coming on.",
+      description: "Frames between each light turning on",
+    },
+    {
+      name: "hold",
+      type: "number",
+      default: "24",
+      description: "Frames all five lights stay lit before they go out together.",
+      description: "Frames all lights stay on before going out",
+    },
+    {
+      name: "slant",
+      type: "number",
+      default: "11",
+      description: "Oblique slant of the headline, in degrees.",
+    },
+    {
+      name: "glow",
+      type: "boolean",
+      default: "true",
+      description: "Warm glow that rises from below as the lamps come on.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent color (any valid CSS color)",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Unbounded\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Ships light and dark palettes",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier",
+    },
+  ]}
+/>

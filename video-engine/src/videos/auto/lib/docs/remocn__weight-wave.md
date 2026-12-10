@@ -1,0 +1,135 @@
+In Remotion, Weight Wave sends a wave of font-weight change across a line of text with a variable font, then settles on one highlighted word. Use it for a tagline about motion or flexibility where the type itself should feel alive.
+
+## Good to know
+
+- Length: 132 frames of motion at 30 fps (264 at 60 fps) with the default props. That is the minimum for its `Sequence`; add your own hold on top. The Usage example below is a 60 fps composition, so the numbers it hands to Remotion (`durationInFrames`, `Sequence` lengths) are doubled. The component's own props counted in frames stay in 30 fps frames at any frame rate, see [Frame rate](/docs/getting-started/installation#frame-rate).
+- Installs: `remotion`, `@remotion/google-fonts` from npm, plus the remocn helpers `glide`, `frame-rate`, `timeline`. The shadcn CLI copies the source into your project.
+- Font: loads Geist itself through `@remotion/google-fonts`. Pass `fontFamily` to use your own face, and load that font in your project.
+- Weights run from `from` (100) to `peak` (500). The default Geist is loaded as a variable font; a custom `fontFamily` needs a variable weight axis too.
+
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { WeightWave } from "../lib/remocn/remocn/weight-wave";
+
+const WeightWaveScene = () => <WeightWave text="Made to move." highlight="move." accent="#3B5BFD" />;
+
+export const RemotionRoot = () => (
+  <Composition
+    id="WeightWave"
+    component={WeightWaveScene}
+    durationInFrames={330}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+A line of text swells in font weight as a wave sweeps across it twice, then each letter settles to a resting weight while the last word takes a gradient fill. Pass `text`, optionally `highlight` for the word to color, and `from`, `peak`, `settle` to tune the weight range.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "text",
+      type: "string",
+      default: "\"Made to move.\"",
+      description: "The line of text to animate.",
+    },
+    {
+      name: "highlight",
+      type: "string",
+      description: "Word to color with the gradient; defaults to the last word.",
+    },
+    {
+      name: "from",
+      type: "number",
+      default: "100",
+      description: "Starting font weight, clamped to 100 to 500.",
+    },
+    {
+      name: "peak",
+      type: "number",
+      default: "500",
+      description: "Weight reached at the crest of each wave.",
+    },
+    {
+      name: "settle",
+      type: "number",
+      default: "460",
+      description: "Resting weight each letter ends on.",
+    },
+    {
+      name: "waves",
+      type: "number",
+      default: "2",
+      description: "How many weight waves sweep across the line.",
+    },
+    {
+      name: "waveLength",
+      type: "number",
+      default: "46",
+      description: "Frames for one wave to cross the line.",
+    },
+    {
+      name: "stagger",
+      type: "number",
+      default: "2.4",
+      description: "Frames between letters as they settle.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Deep end color of the highlighted word gradient.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Geist\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "grain",
+      type: "boolean",
+      default: "true",
+      description: "Film grain over the scene.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Color scheme; ships dark and light.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback multiplier for the whole timeline.",
+    },
+  ]}
+/>

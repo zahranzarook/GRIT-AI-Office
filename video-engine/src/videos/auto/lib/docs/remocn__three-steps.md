@@ -1,0 +1,127 @@
+In Remotion, Three Steps builds a how-it-works scene: three large numerals light up along a line as a dot travels between them, each with a title and a short detail, ending on an outcome line. Use it to explain a product in three steps, such as install, compose, render.
+
+## Good to know
+
+- Length: 118 frames of motion at 30 fps (236 at 60 fps) with the default props. That is the minimum for its `Sequence`; add your own hold on top. The Usage example below is a 60 fps composition, so the numbers it hands to Remotion (`durationInFrames`, `Sequence` lengths) are doubled. The component's own props counted in frames stay in 30 fps frames at any frame rate, see [Frame rate](/docs/getting-started/installation#frame-rate).
+- Installs: `remotion`, `@remotion/google-fonts` from npm, plus the remocn helpers `glide`, `frame-rate`, `timeline`. The shadcn CLI copies the source into your project.
+- Font: loads Instrument Serif and Manrope itself through `@remotion/google-fonts`. Pass `fontFamily` to use your own face, and load that font in your project.
+- The serif outcome line shows only when `outcome` is set; pass `outcome=""` to hide it.
+
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { ThreeSteps } from "../lib/remocn/remocn/three-steps";
+
+const ThreeStepsScene = () => (
+  <ThreeSteps
+    steps={[
+      { title: "Install", detail: "Add a scene with the CLI" },
+      { title: "Compose", detail: "Arrange scenes in React" },
+      { title: "Render", detail: "Export an MP4" },
+    ]}
+    outcome="Your launch video, shipped"
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="ThreeSteps"
+    component={ThreeStepsScene}
+    durationInFrames={300}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+A line draws across the frame and ghost numerals appear, then a dot travels along it, lighting each numeral in a gradient as its title and detail rise in. The final step also shows the `outcome` in serif italic. Pass `steps` as `{ title, detail? }`, an `eyebrow` label, and the `outcome`. It ships light and dark; three steps fit best.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "steps",
+      type: "{ title: string; detail?: string }[]",
+      default: "DEFAULT_STEPS",
+      description: "Steps left to right, each with a title and optional detail.",
+    },
+    {
+      name: "eyebrow",
+      type: "string",
+      default: "\"How it works\"",
+      description: "Small caps label above the line.",
+    },
+    {
+      name: "outcome",
+      type: "string",
+      default: "\"Your launch video, shipped\"",
+      description: "Serif italic line shown under the last step.",
+    },
+    {
+      name: "travel",
+      type: "number",
+      default: "18",
+      description: "Frames the dot takes to travel from one step to the next.",
+    },
+    {
+      name: "pause",
+      type: "number",
+      default: "10",
+      description: "Frames the dot rests on each step.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Color of the outcome line.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Manrope\"",
+      description: "Typeface for the copy; the outcome line stays in the serif. Load the font in your project first.",
+    },
+    {
+      name: "grain",
+      type: "boolean",
+      default: "true",
+      description: "Film grain over the scene.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Light or dark palette.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier for the whole timeline.",
+    },
+  ]}
+/>

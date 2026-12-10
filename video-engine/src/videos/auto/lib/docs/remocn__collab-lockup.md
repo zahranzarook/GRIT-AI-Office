@@ -1,0 +1,132 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { CollabLockup } from "../lib/remocn/remocn/collab-lockup";
+
+const CollabLockupScene = () => (
+  <CollabLockup
+    left="remocn"
+    right="Acme"
+    joiner="×"
+    caption="Launch videos, rendered from every workspace."
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="CollabLockup"
+    component={CollabLockupScene}
+    durationInFrames={240}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+Two names or logos glide in from the sides, a joiner drops between them with an impact, a rule draws and the caption fades in under a glowing arc. Pass `left` and `right` (or `leftLogo` and `rightLogo`) and `caption`; the default right side is a placeholder partner. Ships light and dark.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "left",
+      type: "string",
+      default: "DEFAULT_LEFT",
+      description: "Left name; Remocn renders the real logo.",
+    },
+    {
+      name: "right",
+      type: "string",
+      default: "DEFAULT_RIGHT",
+      description: "Right name; the default is a placeholder partner.",
+    },
+    {
+      name: "leftLogo",
+      type: "React.ReactNode",
+      description: "Node shown in place of the left name.",
+    },
+    {
+      name: "rightLogo",
+      type: "React.ReactNode",
+      description: "Node shown in place of the right name.",
+    },
+    {
+      name: "joiner",
+      type: "\"\u00d7\" | \"&\"",
+      default: "\"×\"",
+      description: "Symbol between the two sides.",
+    },
+    {
+      name: "caption",
+      type: "string",
+      default: "\"Launch videos, rendered from every Kitebase workspace.\"",
+      description: "Line that fades in under the lockup.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent colour for the mark and highlights; any CSS colour.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Manrope\"",
+      description: "Typeface for the names and caption. Load the font in your project first.",
+    },
+    {
+      name: "fontWeight",
+      type: "number",
+      default: "500",
+      description: "Weight of the two names.",
+    },
+    {
+      name: "trail",
+      type: "boolean",
+      default: "true",
+      description: "Motion trail behind each name as it slides in.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "grain",
+      type: "boolean",
+      default: "true",
+      description: "Film grain over the scene.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Dark or light palette and ground.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback multiplier for the whole timeline; 1 is normal speed.",
+    },
+  ]}
+/>

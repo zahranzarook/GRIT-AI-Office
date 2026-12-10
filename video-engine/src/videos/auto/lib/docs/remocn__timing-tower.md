@@ -1,0 +1,127 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { TimingTower } from "../lib/remocn/remocn/timing-tower";
+
+const TimingTowerScene = () => (
+  <TimingTower code="RMC" lap={41} laps={58} interval="+12.408" intervalLabel="Gap to P2" />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="TimingTower"
+    component={TimingTowerScene}
+    durationInFrames={330}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+The tower wipes in with ten cars, then the hero car passes the car ahead each lap while the gaps rewrite, until it turns purple at P1. The tower then peels off and a poster with the code and the interval counts in. Pass `code`, `field`, `lap`, `laps`, `interval` and `intervalLabel`; it ships light and dark through `theme`.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "code",
+      type: "string",
+      default: "\"RMC\"",
+      description: "Three-letter code of the hero car that climbs to P1.",
+    },
+    {
+      name: "field",
+      type: "string[]",
+      description: "The nine other cars, leader first. The hero starts behind the seventh.",
+    },
+    {
+      name: "lap",
+      type: "number",
+      default: "41",
+      description: "Lap the tower opens on. One lap ticks per overtake.",
+    },
+    {
+      name: "laps",
+      type: "number",
+      default: "58",
+      description: "Race distance shown after the slash in the lap counter.",
+    },
+    {
+      name: "interval",
+      type: "string",
+      default: "\"+12.408\"",
+      description: "Gap to P2 shown on the final poster.",
+    },
+    {
+      name: "intervalLabel",
+      type: "string",
+      default: "\"Gap to P2\"",
+      description: "Small label over the poster interval.",
+    },
+    {
+      name: "lapLabel",
+      type: "string",
+      default: "\"LAP\"",
+      description: "Word before the lap counter in the tower header.",
+    },
+    {
+      name: "positionLabel",
+      type: "string",
+      default: "\"Position\"",
+      description: "Label over the giant numeral, after the hero code.",
+    },
+    {
+      name: "logo",
+      type: "React.ReactNode",
+      description: "Replaces the remocn mark.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Saira\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Color of the live dot in the tower header.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Color theme, \"dark\" or \"light\".",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier for the whole timeline.",
+    },
+  ]}
+/>

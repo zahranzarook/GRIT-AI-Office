@@ -1,0 +1,90 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { AnimatedLineChart } from "../lib/remocn/remocn/animated-line-chart";
+
+const AnimatedLineChartScene = () => (
+  <AnimatedLineChart
+    data={[12, 19, 8, 15, 22, 18, 28, 25, 32]}
+    strokeColor="#22c55e"
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="AnimatedLineChart"
+    component={AnimatedLineChartScene}
+    durationInFrames={180}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+### With Backdrop
+
+Renders transparent — supply the background via `Backdrop`:
+
+```tsx
+import { Backdrop } from "../lib/remocn/remocn/backdrop";
+import { AnimatedLineChart } from "../lib/remocn/remocn/animated-line-chart";
+
+<Backdrop fill={{ type: "color", value: "#0a0a0a" }}>
+  <AnimatedLineChart data={[12, 19, 8, 15, 22, 18, 28, 25, 32]} strokeColor="#22c55e" />
+</Backdrop>
+```
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "data",
+      type: "number[]",
+      default: "[12, 19, 8, 15, 22, 18, 28, 25, 32]",
+      description: "Y-values of the chart. Auto-scaled to the available height.",
+    },
+    {
+      name: "width",
+      type: "number",
+      default: "1000",
+      description: "SVG viewBox width",
+    },
+    {
+      name: "height",
+      type: "number",
+      default: "500",
+      description: "SVG viewBox height",
+    },
+    {
+      name: "strokeColor",
+      type: "string",
+      default: "\"#22c55e\"",
+      description: "Color of the line stroke",
+    },
+    {
+      name: "strokeWidth",
+      type: "number",
+      default: "4",
+      description: "Line stroke width in pixels",
+    },
+    {
+      name: "gridColor",
+      type: "string",
+      default: "\"#27272a\"",
+      description: "Grid and axis line color",
+    },
+    {
+      name: "showDot",
+      type: "boolean",
+      default: "true",
+      description: "Render a dot at the leading edge of the line as it draws",
+    },
+    {
+      name: "className",
+      type: "string",
+      description: "Optional className passed to the outer container",
+    },
+  ]}
+/>

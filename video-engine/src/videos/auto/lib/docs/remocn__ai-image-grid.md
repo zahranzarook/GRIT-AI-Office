@@ -1,0 +1,140 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { AiImageGrid } from "../lib/remocn/remocn/ai-image-grid";
+
+const AiImageGridScene = () => (
+  <AiImageGrid
+    prompt="a ceramic teapot on a linen cloth, studio light"
+    images={["/shots/teapot-1.png", "/shots/teapot-2.png"]}
+    layout="3x2"
+    pick={2}
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="AiImageGrid"
+    component={AiImageGridScene}
+    durationInFrames={480}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+A prompt card types in and the generate button is pressed. The card docks below a grid of tiles that diffuse into finished images one after another, then a cursor picks one tile, the others fall away, and the pick zooms into a detail view with a download button. Pass `prompt`, `model`, and `images` (your own image URLs, since the demo art is procedural) to make it yours; `layout` and `pick` control the grid. It ships light and dark through `theme`.
+
+The ground is a live gradients.sh shader (`GshGround`), installed with the component as `@remocn/gsh`. Pick another look with the `ground` preset prop.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "prompt",
+      type: "string",
+      default: "\"isometric glass city at sunrise, soft light\"",
+      description: "The text typed into the prompt card.",
+    },
+    {
+      name: "images",
+      type: "string[]",
+      default: "[]",
+      description: "Your own image URLs for the tiles.",
+    },
+    {
+      name: "model",
+      type: "string",
+      default: "\"remocn Image 2\"",
+      description: "Model name shown in the prompt card and details.",
+    },
+    {
+      name: "layout",
+      type: "\"2x2\" | \"3x2\"",
+      default: "\"2x2\"",
+      description: "Grid of four or six tiles.",
+    },
+    {
+      name: "pick",
+      type: "number",
+      default: "1",
+      description: "Index of the tile that is chosen and zoomed.",
+    },
+    {
+      name: "placeholder",
+      type: "string",
+      default: "\"Describe an image\"",
+      description: "Placeholder in the empty prompt box.",
+    },
+    {
+      name: "downloadLabel",
+      type: "string",
+      default: "\"Download\"",
+      description: "Label of the primary button under the picked image.",
+    },
+    {
+      name: "stagger",
+      type: "number",
+      default: "3",
+      description: "Frames between tiles as they start generating.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent color for the button and highlights.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Solid fill in place of the gradient ground; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Figtree\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier for the whole timeline.",
+    },
+    {
+      name: "theme",
+      type: "\"light\" | \"dark\"",
+      default: "\"dark\"",
+      description: "Light or dark interface.",
+    },
+    {
+      name: "ground",
+      type: "GshPresetId",
+      description: "Gradient shader preset for the background.",
+    },
+    {
+      name: "groundParams",
+      type: "Partial<GradientParams>",
+      description: "Overrides for the shader preset parameters.",
+    },
+  ]}
+/>

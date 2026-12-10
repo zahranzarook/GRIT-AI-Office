@@ -1,0 +1,2 @@
+# Nice to have: the build carries on if a wheel isn't available for a platform
+vosk

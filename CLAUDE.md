@@ -1,0 +1,35 @@
+# GRIT AI Office — notes for coding agents (Claude Code, Codex, …)
+
+A local-first AI office: a team of AI agents running on the owner's computer through Ollama. Python 3.9+ backend
+(standard library HTTP server) + one-page web UI. Product copy of the founder's personal app; it must stay unbranded
+inside the office (the owner's office name and logo, not GRIT's).
+
+## Start here
+- `docs/ARCHITECTURE.md`: what exists, security findings, target architecture, roadmap and phase status.
+- `docs/DATABASE.md`: tables and the migration rules.
+- Run: `python3 app.py` (opens a window) or `python3 app.py --no-window`, then http://127.0.0.1:8790
+- Tests: `python3 -m unittest discover -s tests -v` (each test uses a temporary data folder).
+
+## Rules
+- Python 3.9 compatible: no `match`, no `X | Y` type hints, no 3.10+ library calls.
+- Make scoped changes; keep working features working; run the tests before calling anything done.
+- Database changes = a new numbered migration in `core/db.py`. Never edit a shipped one.
+- Never store API keys in files, the database or logs. Never print them.
+- Never run model-written code or shell commands with the user's full rights.
+- Only show tools and integrations that really work; never fake a success state.
+- Local-first: nothing is sent to an online service unless the owner connected it, and the UI says when it is.
+
+## Map
+| Path | What |
+| --- | --- |
+| app.py | HTTP API + window |
+| core/db.py | SQLite, migrations, backups, audit log |
+| core/store.py | settings, agents, brands (on the database), starter agents, output folders |
+| core/system_scan.py | OS, CPU, memory, disk, GPU, Ollama scan (Mac/Windows/Linux) |
+| core/model_advisor.py + core/model_catalog.json | which model fits this computer |
+| core/models.py | scan cache, model download (Ollama /api/pull), default model |
+| core/llm.py | chat with the local model |
+| core/agent.py | chat routing, jobs, team chains, meetings, schedules |
+| core/hire.py | New hire designer + step-by-step tool agent |
+| ui/app.js | the whole UI; `openEngine()` = This computer & AI models panel |
+| ui/office3d.js | 3D office (bundled; source kept with the founder) |

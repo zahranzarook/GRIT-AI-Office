@@ -1,0 +1,19 @@
+{
+ "uiverse-claude": {
+  "title": "Uiverse x Claude",
+  "sentences": [
+   {"beat":"hook","say":"Every switch and button in this video is free."},
+   {"beat":"context","say":"They come from Uiverse, which calls itself the largest open-source UI library."},
+   {"beat":"context","say":"Thousands of elements, all M I T licensed."},
+   {"beat":"reveal","say":"Each one has a ready-made prompt for an AI coding tool: the code, the creator's credit, and instructions."},
+   {"beat":"demo","say":"I picked three: a glossy toggle, a matte hardware switch, and a soft neumorphic button."},
+   {"beat":"demo","say":"Then I pasted each prompt into Claude."},
+   {"beat":"demo","say":"It turned plain HTML and CSS into React components, kept the creator's credit, and dropped them into my Remotion project."},
+   {"beat":"numbers","say":"Three prompts. Three components. No hand-written CSS."},
+   {"beat":"why","say":"That's the trick: free open-source design, plus an AI that turns it into working code."},
+   {"beat":"catch","say":"Want to use Uiverse yourself? Keep the creator's credit."},
+   {"beat":"catch","say":"And note: Uiverse is free, but Claude Code needs a paid Claude plan or an API account."},
+   {"beat":"cta","say":"Follow for more AI tool tricks. Links are in the description."}
+  ]
+ }
+}

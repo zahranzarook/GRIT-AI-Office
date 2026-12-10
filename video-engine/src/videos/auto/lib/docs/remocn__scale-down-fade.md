@@ -1,0 +1,87 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { ScaleDownFade } from "../lib/remocn/remocn/scale-down-fade";
+
+const ScaleDownFadeScene = () => (
+  <ScaleDownFade text="Quietly refined." fontSize={72} />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="ScaleDownFade"
+    component={ScaleDownFadeScene}
+    durationInFrames={180}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+The text settles in, holds steady in the middle of the composition, then scales down and fades out near the end—so the duration should leave room for the exit animation.
+
+### With Backdrop
+
+The component renders transparent — supply the background via `Backdrop`. It ships single-theme; edit the copied file to re-theme colors.
+
+Pair with `Backdrop` to place the text inside a full-frame fill with a rounded, shadowed content frame:
+
+```tsx
+import { Composition } from "remotion";
+import { ScaleDownFade } from "../lib/remocn/remocn/scale-down-fade";
+import { Backdrop } from "../lib/remocn/remocn/backdrop";
+
+const ScaleDownFadeScene = () => (
+  <Backdrop fill={{ type: "color", value: "#ffffff" }}>
+    <ScaleDownFade text="Quietly refined." fontSize={72} />
+  </Backdrop>
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="ScaleDownFade"
+    component={ScaleDownFadeScene}
+    durationInFrames={180}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "text",
+      type: "string",
+      required: true,
+      description: "The text to animate",
+    },
+    {
+      name: "fontSize",
+      type: "number",
+      default: "72",
+      description: "Font size in pixels",
+    },
+    {
+      name: "fontWeight",
+      type: "number",
+      default: "600",
+      description: "CSS font-weight",
+    },
+    {
+      name: "color",
+      type: "string",
+      default: "\"#171717\"",
+      description: "Text color (any valid CSS color)",
+    },
+    {
+      name: "className",
+      type: "string",
+      description: "Optional className passed to the underlying span",
+    },
+  ]}
+/>

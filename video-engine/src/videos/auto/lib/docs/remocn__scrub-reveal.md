@@ -1,0 +1,102 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { ScrubReveal } from "../lib/remocn/remocn/scrub-reveal";
+
+const ScrubRevealScene = () => (
+  <ScrubReveal
+    text="Every frame is code. Every cut is yours. Ship the film your product deserves."
+    highlight="Every cut is yours."
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="ScrubReveal"
+    component={ScrubRevealScene}
+    durationInFrames={344}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+A dim paragraph sits low in the frame and climbs while a soft front brightens it word by word, like a trackpad scroll. The `highlight` phrase inside `text` switches to a serif italic filled with a gradient, and at the end the plain words settle back a step. Pass your own `text` and a `highlight` that appears in it, or an empty string for none. It ships light and dark.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "text",
+      type: "string",
+      default: "\"Every frame is code. Every cut is yours. Ship the film your product deserves.\"",
+      description: "The statement. Each word brightens as the reveal front passes it.",
+    },
+    {
+      name: "highlight",
+      type: "string",
+      default: "\"Every cut is yours.\"",
+      description: "A phrase inside `text` that turns to an italic serif and lights up in a\ngradient. Pass \"\" for none.",
+    },
+    {
+      name: "scrub",
+      type: "number",
+      default: "118",
+      description: "Frames the reveal front takes to cross the text.",
+    },
+    {
+      name: "fontWeight",
+      type: "number",
+      default: "500",
+      description: "Weight of the statement.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Final stop of the highlight gradient.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color of the lit words; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Geist\"",
+      description: "Typeface for the statement; the highlight keeps its italic serif. Load the font in your project first.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback multiplier.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Light or dark palette.",
+    },
+  ]}
+/>

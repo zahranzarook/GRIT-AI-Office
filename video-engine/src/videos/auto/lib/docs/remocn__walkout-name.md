@@ -1,0 +1,142 @@
+In Remotion, Walkout Name is a boxing-style fighter intro: a name slams in line by line, a light streak sweeps through, then a record and a nickname arrive. Use it for a launch-day beat that announces a founder or product by name.
+
+## Good to know
+
+- Length: 78 frames of motion at 30 fps (156 at 60 fps) with the default props. That is the minimum for its `Sequence`; add your own hold on top. The Usage example below is a 60 fps composition, so the numbers it hands to Remotion (`durationInFrames`, `Sequence` lengths) are doubled. The component's own props counted in frames stay in 30 fps frames at any frame rate, see [Frame rate](/docs/getting-started/installation#frame-rate).
+- Installs: `remotion`, `@remotion/google-fonts` from npm, plus the remocn helpers `glide`, `frame-rate`, `timeline`. The shadcn CLI copies the source into your project.
+- Font: loads Instrument Serif, Manrope and Oswald itself through `@remotion/google-fonts`. Pass `fontFamily` to use your own face, and load that font in your project.
+- `record` is a plain string, so write a win-loss record such as 40–2 by hand.
+
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { WalkoutName } from "../lib/remocn/remocn/walkout-name";
+
+const WalkoutNameScene = () => (
+  <WalkoutName
+    name={["The", "Launch", "Kid"]}
+    nickname="Zero downtime"
+    record="40–2"
+    finishes="31 KO"
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="WalkoutName"
+    component={WalkoutNameScene}
+    durationInFrames={240}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+The name whips in as an extreme close-up of line one, hard-cuts to line two, then slams down line three with an inverted impact frame and shake. The camera pulls out, a light band sweeps across the stack, the record and finishes stats punch in, and the serif nickname wipes in beside the last line. Pass `name` (three short lines read best), `nickname`, `record` and `finishes` to make it yours; it ships light and dark through `theme`.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "name",
+      type: "string[]",
+      default: "[\"The\", \"Launch\", \"Kid\"]",
+      description: "Stacked name lines, one per entry; three short lines read best.",
+    },
+    {
+      name: "nickname",
+      type: "string",
+      default: "\"Ships before lunch\"",
+      description: "Serif italic nickname in quotes, beside the last line.",
+    },
+    {
+      name: "record",
+      type: "string",
+      default: "\"12–0\"",
+      description: "Record text slammed in beside the name.",
+    },
+    {
+      name: "finishes",
+      type: "string",
+      default: "\"12 KO\"",
+      description: "Second stat under the record, filled with the spotlight gradient.",
+    },
+    {
+      name: "recordLabel",
+      type: "string",
+      default: "\"Pro record\"",
+      description: "Small label above the record.",
+    },
+    {
+      name: "billing",
+      type: "string",
+      default: "\"Main event · Tonight\"",
+      description: "Small billing line at the top left.",
+    },
+    {
+      name: "bandWidth",
+      type: "number",
+      default: "0.19",
+      description: "Width of the spotlight band, as a share of the frame width.",
+    },
+    {
+      name: "impact",
+      type: "number",
+      default: "1",
+      description: "Strength of the camera shake on each slam; 0 turns it off.",
+    },
+    {
+      name: "logo",
+      type: "React.ReactNode",
+      description: "Replaces the remocn mark.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Color of the billing tick and the record rule.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Oswald\"",
+      description: "Typeface for the name and stats; the nickname stays in the serif. Load the font in your project first.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Ships light and dark.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier.",
+    },
+  ]}
+/>

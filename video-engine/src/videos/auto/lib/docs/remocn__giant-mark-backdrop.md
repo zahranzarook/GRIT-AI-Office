@@ -1,0 +1,125 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { GiantMarkBackdrop } from "../lib/remocn/remocn/giant-mark-backdrop";
+
+const GiantMarkBackdropScene = () => (
+  <GiantMarkBackdrop
+    prompt="Make a launch film for our v2 release"
+    placeholder="Describe your launch film"
+    theme="dark"
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="GiantMarkBackdrop"
+    component={GiantMarkBackdropScene}
+    durationInFrames={252}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+The wordmark appears small on a shader ground, then a flood of colour rises as the mark balloons into a giant backdrop. A prompt card pops in, types the prompt and lights its send button. Pass `prompt` and `placeholder` to match your product and `accent` for your colour; the wordmark is the baked-in Remocn logo. Ships light and dark.
+
+The ground is a live gradients.sh shader (`GshGround`), installed with the component as `@remocn/gsh`. Pick another look with the `ground` preset prop.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Dark or light palette and ground.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      description: "Colour of the wordmark, caret and send button.",
+    },
+    {
+      name: "prompt",
+      type: "string",
+      default: "\"Make a launch film for our v2 release\"",
+      description: "Text typed into the card.",
+    },
+    {
+      name: "placeholder",
+      type: "string",
+      default: "\"Describe your launch film\"",
+      description: "Greyed hint shown in the card before typing starts.",
+    },
+    {
+      name: "attachLabel",
+      type: "string",
+      default: "\"Attach\"",
+      description: "Label of the first chip under the prompt.",
+    },
+    {
+      name: "stylesLabel",
+      type: "string",
+      default: "\"Styles\"",
+      description: "Label of the second chip under the prompt.",
+    },
+    {
+      name: "logo",
+      type: "React.ReactNode",
+      description: "Replaces the remocn mark.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Solid fill in place of the gradient ground; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Instrument Sans\"",
+      description: "Typeface for the prompt card. Load the font in your project first.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier for the whole timeline.",
+    },
+    {
+      name: "grain",
+      type: "boolean",
+      default: "true",
+      description: "Film grain over the scene.",
+    },
+    {
+      name: "ground",
+      type: "GshPresetId",
+      description: "Shader preset id for the gradients.sh background ground.",
+    },
+    {
+      name: "groundParams",
+      type: "Partial<GradientParams>",
+      description: "Custom shader parameters for the ground, used instead of the theme default.",
+    },
+  ]}
+/>

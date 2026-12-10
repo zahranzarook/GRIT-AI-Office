@@ -1,0 +1,127 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { MvpCard } from "../lib/remocn/remocn/mvp-card";
+
+const MvpCardScene = () => (
+  <MvpCard title="MVP" role="Carry" number="01" stats={[{ value: 12.4, decimals: 1, label: "Renders / min" }, { value: 100, suffix: "%", label: "Uptime" }]} />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="MvpCard"
+    component={MvpCardScene}
+    durationInFrames={210}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+The card slams up and opens from its centre line, the giant title rises letter by letter behind it, and the logo, role and event lines slide in. Three stats then count in a stagger. Pass `title`, `kicker`, `event`, `role`, `number` and `stats`; it ships light and dark through `theme`.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "title",
+      type: "string",
+      default: "\"MVP\"",
+      description: "The huge word behind the card.",
+    },
+    {
+      name: "kicker",
+      type: "string",
+      default: "\"Most valuable player\"",
+      description: "Small label at the top right.",
+    },
+    {
+      name: "event",
+      type: "string",
+      default: "\"Grand final 2026\"",
+      description: "Event line under the kicker.",
+    },
+    {
+      name: "role",
+      type: "string",
+      default: "\"Carry\"",
+      description: "Role tag next to the logo on the card.",
+    },
+    {
+      name: "number",
+      type: "string",
+      default: "\"01\"",
+      description: "Player number shown in the portrait corner.",
+    },
+    {
+      name: "stats",
+      type: "MvpStat[]",
+      description: "Stat rows that count up inside the card; set from above value to count down.",
+    },
+    {
+      name: "stagger",
+      type: "number",
+      default: "8",
+      description: "Frames between stat rows starting their count.",
+    },
+    {
+      name: "countDuration",
+      type: "number",
+      default: "22",
+      description: "Frames each stat takes to count to its value.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Small markers such as the kicker tick and stat ticks.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Antonio\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "logo",
+      type: "React.ReactNode",
+      description: "Replaces the remocn mark.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Color theme, \"dark\" or \"light\".",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier for the whole timeline.",
+    },
+  ]}
+/>

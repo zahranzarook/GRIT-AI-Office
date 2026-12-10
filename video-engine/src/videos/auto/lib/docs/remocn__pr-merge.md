@@ -1,0 +1,182 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { PrMerge } from "../lib/remocn/remocn/pr-merge";
+
+const PrMergeScene = () => (
+  <PrMerge
+    repo="acme/app"
+    title="Add dark mode"
+    number={128}
+    branch="feat/dark-mode"
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="PrMerge"
+    component={PrMergeScene}
+    durationInFrames={420}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+A pull request card enters with a list of CI checks that run and pass one by one. Once all are green, a cursor clicks Merge, confirms, and the checks collapse into a Merged state with a Delete branch prompt. Pass `repo`, `title`, `number`, `branch` and `checks` (plain names or `{ name, workflow, seconds }`) to make it yours; it ships light and dark.
+
+The ground is a live gradients.sh shader (`GshGround`), installed with the component as `@remocn/gsh`. Pick another look with the `ground` preset prop.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "repo",
+      type: "string",
+      default: "\"remocn/remocn\"",
+      description: "Repository slug shown in the header",
+    },
+    {
+      name: "title",
+      type: "string",
+      default: "\"Add launch pack\"",
+      description: "Pull request title",
+    },
+    {
+      name: "number",
+      type: "number",
+      default: "312",
+      description: "Pull request number",
+    },
+    {
+      name: "author",
+      type: "string",
+      default: "\"maya-chen\"",
+      description: "Author handle shown on the card",
+    },
+    {
+      name: "reviewer",
+      type: "string",
+      default: "\"leo-park\"",
+      description: "Reviewer handle who approves the pull request",
+    },
+    {
+      name: "branch",
+      type: "string",
+      default: "\"feat/launch-pack\"",
+      description: "Source branch name",
+    },
+    {
+      name: "base",
+      type: "string",
+      default: "\"main\"",
+      description: "Target branch the pull request merges into",
+    },
+    {
+      name: "commits",
+      type: "number",
+      default: "14",
+      description: "Commit count shown in the summary",
+    },
+    {
+      name: "checks",
+      type: "(string | PrCheck)[]",
+      default: "DEFAULT_CHECKS",
+      description: "CI checks to run; plain names or { name, workflow, seconds }",
+    },
+    {
+      name: "additions",
+      type: "number",
+      default: "1248",
+      description: "Added-lines count in the diff stat",
+    },
+    {
+      name: "deletions",
+      type: "number",
+      default: "96",
+      description: "Removed-lines count in the diff stat",
+    },
+    {
+      name: "mergeSha",
+      type: "string",
+      default: "\"3f2a9c1\"",
+      description: "Short commit hash shown after the merge",
+    },
+    {
+      name: "mergeLabel",
+      type: "string",
+      default: "\"Merge\"",
+      description: "Label of the merge button.",
+    },
+    {
+      name: "confirmLabel",
+      type: "string",
+      default: "\"Confirm merge\"",
+      description: "Label of the confirm button after the first click.",
+    },
+    {
+      name: "stagger",
+      type: "number",
+      default: "12",
+      description: "Frames between one check passing and the next.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent color for highlights, buttons and progress",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Solid fill in place of the gradient ground; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Geist\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier for the whole timeline",
+    },
+    {
+      name: "theme",
+      type: "\"light\" | \"dark\"",
+      default: "\"light\"",
+      description: "Light or dark palette",
+    },
+    {
+      name: "ground",
+      type: "GshPresetId",
+      description: "gradients.sh preset id for the backdrop shader",
+    },
+    {
+      name: "groundParams",
+      type: "Partial<GradientParams>",
+      description: "Overrides for the backdrop shader parameters",
+    },
+  ]}
+/>

@@ -1,0 +1,129 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { FloodSting } from "../lib/remocn/remocn/flood-sting";
+
+const FloodStingScene = () => (
+  <FloodSting
+    icons={["cluster", "download", "globe", "gear", "brackets"]}
+    pick={2}
+    flood="#3B5BFD"
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="FloodSting"
+    component={FloodStingScene}
+    durationInFrames={240}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+A row of icon tiles plays a selection game: a highlight hops across them and slot-style rolls swap their glyphs until a press picks one. The picked tile floods the frame with colour and the logo lands between two dots. Pass `icons` from the built-in glyph set (cluster, download, globe, gear, brackets, spark, grid, diamonds), `pick` and the colours. Ships light and dark.
+
+The ground is a live gradients.sh shader (`GshGround`), installed with the component as `@remocn/gsh`. Pick another look with the `ground` preset prop.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "icons",
+      type: "GlyphName[]",
+      default: "DEFAULT_ICONS",
+      description: "Glyph names for the tiles in the row.",
+    },
+    {
+      name: "rolls",
+      type: "GlyphName[][]",
+      default: "DEFAULT_ROLLS",
+      description: "Glyph names each tile cycles through, one list per roll.",
+    },
+    {
+      name: "pick",
+      type: "number",
+      default: "2",
+      description: "Index of the tile that is pressed and floods the frame.",
+    },
+    {
+      name: "stagger",
+      type: "number",
+      default: "2",
+      description: "Frames between tiles as the row pops in.",
+    },
+    {
+      name: "radius",
+      type: "number",
+      default: "0.24",
+      description: "Corner radius of the hopping highlight, as a share of the tile size.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Dark or light palette and ground.",
+    },
+    {
+      name: "paper",
+      type: "string",
+      description: "Background colour of the row stage.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Colour of the tiles and glyphs.",
+    },
+    {
+      name: "flood",
+      type: "string",
+      description: "Colour of the flood that fills the frame.",
+    },
+    {
+      name: "logoColor",
+      type: "string",
+      description: "Colour of the logo that lands after the flood.",
+    },
+    {
+      name: "hops",
+      type: "string[]",
+      description: "Colours the highlight takes as it hops between tiles.",
+    },
+    {
+      name: "logo",
+      type: "React.ReactNode",
+      description: "Replaces the remocn mark.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier for the whole timeline.",
+    },
+    {
+      name: "ground",
+      type: "GshPresetId",
+      description: "Shader preset id for the gradients.sh background ground.",
+    },
+    {
+      name: "groundParams",
+      type: "Partial<GradientParams>",
+      description: "Custom shader parameters for the ground, used instead of the theme default.",
+    },
+  ]}
+/>

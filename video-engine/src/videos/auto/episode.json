@@ -1,0 +1,159 @@
+{
+ "slug": "mycatvideo",
+ "title": "MyCatVideo",
+ "voice": "mycatvideo.wav",
+ "accent": "#FFC83D",
+ "style": "anim",
+ "scenes": [
+  {
+   "id": "s1",
+   "s": 0,
+   "beat": "hook",
+   "kind": "anim",
+   "anim": {
+    "set": "kitchen",
+    "who": [
+     "tom"
+    ],
+    "talker": "",
+    "emo": "happy",
+    "action": "walk",
+    "prop": "food",
+    "fx": "music",
+    "shot": "wide",
+    "cta": false
+   }
+  },
+  {
+   "id": "s2",
+   "s": 1,
+   "beat": "story",
+   "kind": "anim",
+   "anim": {
+    "set": "kitchen",
+    "who": [
+     "tom",
+     "mia"
+    ],
+    "talker": "tom",
+    "emo": "happy",
+    "action": "talk",
+    "prop": "",
+    "fx": "",
+    "shot": "close",
+    "cta": false
+   }
+  },
+  {
+   "id": "s3",
+   "s": 2,
+   "beat": "story",
+   "kind": "anim",
+   "anim": {
+    "set": "kitchen",
+    "who": [
+     "tom",
+     "mia"
+    ],
+    "talker": "mia",
+    "emo": "love",
+    "action": "hug",
+    "prop": "",
+    "fx": "hearts",
+    "shot": "close",
+    "cta": false
+   }
+  },
+  {
+   "id": "s4",
+   "s": 3,
+   "beat": "story",
+   "kind": "anim",
+   "anim": {
+    "set": "kitchen",
+    "who": [
+     "cat"
+    ],
+    "talker": "cat",
+    "emo": "neutral",
+    "action": "walk",
+    "prop": "",
+    "fx": "question",
+    "shot": "wide",
+    "cta": false
+   }
+  },
+  {
+   "id": "s5",
+   "s": 4,
+   "beat": "cta",
+   "kind": "anim",
+   "anim": {
+    "set": "kitchen",
+    "who": [
+     "cat"
+    ],
+    "talker": "cat",
+    "emo": "angry",
+    "action": "talk",
+    "prop": "food",
+    "fx": "angry",
+    "shot": "wide",
+    "cta": true
+   }
+  }
+ ],
+ "look": {
+  "bg": "#E4E5E8",
+  "ink": "#1C1D21",
+  "sub": "#6B717B",
+  "accent": "#FFC83D",
+  "font": "'SF Pro Display', Inter, system-ui, sans-serif"
+ },
+ "images": [],
+ "brand": "",
+ "url": "",
+ "logo": "",
+ "width": 1080,
+ "height": 1920,
+ "track": [],
+ "toon": null,
+ "anim": {
+  "cast": [
+   {
+    "id": "tom",
+    "name": "Tom",
+    "kind": "person",
+    "gender": "man",
+    "age": "adult",
+    "skin": "brown",
+    "hair": "short",
+    "color": "blue",
+    "glasses": false,
+    "beard": true
+   },
+   {
+    "id": "mia",
+    "name": "Mia",
+    "kind": "person",
+    "gender": "woman",
+    "age": "adult",
+    "skin": "light",
+    "hair": "ponytail",
+    "hairColor": "red",
+    "color": "pink",
+    "glasses": false,
+    "beard": false
+   },
+   {
+    "id": "cat",
+    "name": "Cat",
+    "kind": "cat",
+    "color": "ginger",
+    "glasses": false,
+    "beard": false
+   }
+  ],
+  "narrator": true
+ }
+}

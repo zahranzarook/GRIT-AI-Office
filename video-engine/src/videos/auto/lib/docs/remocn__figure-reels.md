@@ -1,0 +1,137 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { FigureReels } from "../lib/remocn/remocn/figure-reels";
+
+const FigureReelsScene = () => <FigureReels from={396} to={400} prefix="$" suffix="M" images={["https://example.com/a.jpg", "https://example.com/b.jpg"]} />;
+
+export const RemotionRoot = () => (
+  <Composition
+    id="FigureReels"
+    component={FigureReelsScene}
+    durationInFrames={300}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+The figure rolls its last digits up like an odometer (for example from $396M to $400M) while two reels of images scroll in above and below it, and a lockup with the Remocn mark and a label fades in. The default images are files that only exist in the Remocn repo, so pass `images` with your own URLs or paths from your `public` folder. It ships light and dark through `theme`; `ground` and `groundParams` change the animated background.
+
+The ground is a live gradients.sh shader (`GshGround`), installed with the component as `@remocn/gsh`. Pick another look with the `ground` preset prop.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "from",
+      type: "number",
+      default: "396",
+      description: "Starting number the digits roll up from.",
+    },
+    {
+      name: "to",
+      type: "number",
+      default: "400",
+      description: "Final number the figure lands on.",
+    },
+    {
+      name: "prefix",
+      type: "string",
+      default: "\"$\"",
+      description: "Text before the figure, such as a currency sign.",
+    },
+    {
+      name: "suffix",
+      type: "string",
+      default: "\"M\"",
+      description: "Text after the figure, such as M or B.",
+    },
+    {
+      name: "label",
+      type: "string",
+      default: "\"Announcing\"",
+      description: "Text beside the mark in the lockup.",
+    },
+    {
+      name: "images",
+      type: "string[]",
+      default: "DEFAULT_IMAGES",
+      description: "Image URLs or public paths for the two reels; default files only exist in the Remocn repo.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      description: "Accent color for highlights.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; defaults to the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Stage background color; overrides the theme ground.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Figtree\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "fontWeight",
+      type: "number",
+      default: "300",
+      description: "Weight of the rolling figure.",
+    },
+    {
+      name: "motionBlur",
+      type: "boolean",
+      default: "true",
+      description: "Vertical motion blur on the rolling digits, the reels and the zoom.",
+    },
+    {
+      name: "logo",
+      type: "React.ReactNode",
+      description: "Replaces the remocn mark.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier for the whole timeline.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Light or dark palette.",
+    },
+    {
+      name: "ground",
+      type: "GshPresetId",
+      description: "Preset id for the animated gradient ground.",
+    },
+    {
+      name: "groundParams",
+      type: "Partial<GradientParams>",
+      description: "Overrides for the ground gradient parameters.",
+    },
+  ]}
+/>

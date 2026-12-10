@@ -1,0 +1,116 @@
+In Remotion, Inline Highlight animates one word in a sentence so it shifts from the normal text color to a brand color, with no background, marker or underline behind it. Use it to point at a product name or key term in a headline that is already on screen.
+
+## How to build this in Remotion
+
+This is the whole effect in a few lines, already written. Install the component and pass the sentence in three parts:
+
+```bash
+npx shadcn@latest add @remocn/inline-highlight
+```
+
+It uses Remotion's `interpolateColors()` on a progress value from `interpolate()`, clamped at both ends. The color shift is one element in `timeline.ts`, so the sentence never reflows: only the color of the middle span changes.
+
+## Good to know
+
+- Length: 90 frames of motion at 30 fps (180 at 60 fps) with the default props. The shift is timed as a share of the composition, not in fixed frames: it starts at 20% of `durationInFrames` and ends at 70%, linearly. A 60 fps composition of 180 frames gives the same timing in seconds as 90 at 30 fps. The Usage example below is a 60 fps composition, so the numbers it hands to Remotion are doubled, see [Frame rate](/docs/getting-started/installation#frame-rate).
+- Installs: `remotion` from npm, plus the remocn helpers `frame-rate`, `timeline`. The shadcn CLI copies the source into your project.
+- Font: Geist Sans through the `--font-geist-sans` CSS variable, with a system sans fallback. The font is set inline, so change it in the copied file; a `className` font does not override an inline style.
+- Start and length: there are no delay or duration props, but the component takes a `timing` prop (`Timing<"highlight">` from the remocn `timeline` helper) that moves, trims or stretches the color shift. For a different curve, edit the `interpolate()` call in the copied file.
+- The scene paints a white background and centers the line; the default text color is `#171717` and the highlight `#ff5e3a`.
+
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { InlineHighlight } from "../lib/remocn/remocn/inline-highlight";
+
+const InlineHighlightScene = () => (
+  <InlineHighlight
+    before="Ship faster with "
+    highlight="remocn"
+    highlightColor="#ff5e3a"
+    fontSize={72}
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="InlineHighlight"
+    component={InlineHighlightScene}
+    durationInFrames={180}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "before",
+      type: "string",
+      required: true,
+      description: "Text rendered before the highlighted word",
+    },
+    {
+      name: "highlight",
+      type: "string",
+      required: true,
+      description: "The word that animates color",
+    },
+    {
+      name: "after",
+      type: "string",
+      default: "\"\"",
+      description: "Text rendered after the highlighted word",
+    },
+    {
+      name: "baseColor",
+      type: "string",
+      default: "\"#171717\"",
+      description: "Starting color of the highlighted word and color of the surrounding text",
+    },
+    {
+      name: "highlightColor",
+      type: "string",
+      default: "\"#ff5e3a\"",
+      description: "Final color of the highlighted word",
+    },
+    {
+      name: "fontSize",
+      type: "number",
+      default: "48",
+      description: "Font size in pixels",
+    },
+    {
+      name: "fontWeight",
+      type: "number",
+      default: "600",
+      description: "CSS font-weight",
+    },
+    {
+      name: "className",
+      type: "string",
+      description: "Optional className passed to the underlying span",
+    },
+  ]}
+/>
+
+## Common questions
+
+### How do I change the color of one word in a sentence in Remotion, with no marker behind it?
+
+Install Inline Highlight with `npx shadcn@latest add @remocn/inline-highlight` and pass `before`, `highlight` and `after`, plus `highlightColor`. The word fades from `baseColor` to `highlightColor` with `interpolateColors()`.
+
+### When does the color change?
+
+From 20% to 70% of the composition length. Use the `timing` prop to move or stretch it.
+
+## Related effects
+
+- [Marker Highlight](/docs/typography/marker-highlight): a marker block painted behind the phrase.
+- [Shimmer Sweep](/docs/typography/shimmer-sweep): a metallic shine passing over visible text.
+- [Glass Capsule](/docs/typography/glass-capsule): a glass capsule magnifies one key word.
+- [Inline Pill Takeover](/docs/typography/inline-pill-takeover): a pill inside a sentence grows into a CTA.

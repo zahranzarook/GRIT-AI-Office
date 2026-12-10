@@ -1,0 +1,126 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { PovSetup } from "../lib/remocn/remocn/pov-setup";
+
+const PovSetupScene = () => (
+  <PovSetup
+    setup="your whole launch video rendered while you made coffee"
+    lead="and it"
+    punch="slaps."
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="PovSetup"
+    component={PovSetupScene}
+    durationInFrames={250}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+A small "POV:" label pops in, the setup line slides in word by word over a gradient ground, then the lead-in and a bold serif punch word land with a small shake. Pass `label`, `setup`, `lead` and `punch` for your own joke; it ships dark and light via `theme`.
+
+The ground is a live gradients.sh shader (`GshGround`), installed with the component as `@remocn/gsh`. Pick another look with the `ground` preset prop.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "label",
+      type: "string",
+      default: "\"POV:\"",
+      description: "The format label, shown before the setup.",
+    },
+    {
+      name: "setup",
+      type: "string",
+      default: "\"you shipped the launch video before standup\"",
+      description: "The setup line; words slide in one by one.",
+    },
+    {
+      name: "lead",
+      type: "string",
+      default: "\"and it\"",
+      description: "Lead-in of the punchline, set in serif italic.",
+    },
+    {
+      name: "punch",
+      type: "string",
+      default: "\"slaps.\"",
+      description: "The key word of the punchline.",
+    },
+    {
+      name: "stagger",
+      type: "number",
+      default: "3",
+      description: "Frames between setup words.",
+    },
+    {
+      name: "punchAt",
+      type: "number",
+      default: "54",
+      description: "Frame the punchline lands; move it later for a longer setup.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Sora\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Solid fill in place of the gradient ground; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Color scheme. Ships dark and light.",
+    },
+    {
+      name: "ground",
+      type: "GshPresetId",
+      description: "gradients.sh preset id for the animated ground.",
+    },
+    {
+      name: "groundParams",
+      type: "Partial<GradientParams>",
+      description: "Overrides for the ground shader parameters.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier for the whole timeline.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      description: "Accepted for API consistency; the color comes from the ground.",
+    },
+  ]}
+/>

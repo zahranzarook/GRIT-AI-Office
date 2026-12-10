@@ -1,0 +1,108 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { ShedWeight } from "../lib/remocn/remocn/shed-weight";
+
+const ShedWeightScene = () => <ShedWeight text="Sharp at any size." sizes={5} />;
+
+export const RemotionRoot = () => (
+  <Composition
+    id="ShedWeight"
+    component={ShedWeightScene}
+    durationInFrames={270}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+The same line is stacked at a growing size ladder, each row drawing in under a hairline rule with a small point-size label, and every size uses its own optical cut. Pass `text` and `sizes` for the number of rows; `showSizes` toggles the labels. It takes a `theme` prop and ships light and dark.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "text",
+      type: "string",
+      default: "\"Sharp at any size.\"",
+      description: "The line repeated down the size ladder.",
+    },
+    {
+      name: "sizes",
+      type: "number",
+      default: "6",
+      description: "How many rows in the ladder, from 2 to 9.",
+    },
+    {
+      name: "showSizes",
+      type: "boolean",
+      default: "true",
+      description: "Show the small point-size label beside each row.",
+    },
+    {
+      name: "fontWeight",
+      type: "number",
+      default: "460",
+      description: "Weight of every cut, on the font's weight axis.",
+    },
+    {
+      name: "ratio",
+      type: "number",
+      default: "1.42",
+      description: "Size step from one cut to the next.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      description: "Spot color for the largest row, its rule and label.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Override the background color; use \"transparent\" to composite over your own.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Bricolage Grotesque\"",
+      description: "Typeface for the cuts; the optical-size axis needs a face that has one. Load the font in your project first.",
+    },
+    {
+      name: "grain",
+      type: "boolean",
+      default: "true",
+      description: "Film grain over the scene.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier for the whole timeline.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Light or dark ground; the component ships both.",
+    },
+  ]}
+/>

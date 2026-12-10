@@ -1,0 +1,103 @@
+In Remotion, Tategaki Turn drops the words of a tagline in as vertical columns, like Japanese vertical writing (tategaki), then swings them upright into one horizontal line. Use it for a tagline that plays on reading direction.
+
+## Good to know
+
+- Length: 86 frames of motion at 30 fps (172 at 60 fps) with the default props. That is the minimum for its `Sequence`; add your own hold on top. The Usage example below is a 60 fps composition, so the numbers it hands to Remotion (`durationInFrames`, `Sequence` lengths) are doubled. The component's own props counted in frames stay in 30 fps frames at any frame rate, see [Frame rate](/docs/getting-started/installation#frame-rate).
+- Installs: `remotion`, `@remotion/google-fonts` from npm, plus the remocn helpers `glide`, `frame-rate`, `timeline`. The shadcn CLI copies the source into your project.
+- Font: loads Zen Kaku Gothic New itself through `@remotion/google-fonts`. Pass `fontFamily` to use your own face, and load that font in your project.
+
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { TategakiTurn } from "../lib/remocn/remocn/tategaki-turn";
+
+const TategakiTurnScene = () => <TategakiTurn text="Read it both ways." highlight={3} />;
+
+export const RemotionRoot = () => (
+  <Composition
+    id="TategakiTurn"
+    component={TategakiTurnScene}
+    durationInFrames={240}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+Each word of `text` drops in as a vertical column, letter by letter. After a hold, the columns swing 90 degrees and travel into a single horizontal line while the type scales up. The `highlight` word, the last by default, takes the accent color; it ships light and dark through `theme`.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "text",
+      type: "string",
+      default: "\"Read it both ways.\"",
+      description: "The phrase; each word becomes a vertical column.",
+    },
+    {
+      name: "highlight",
+      type: "number",
+      description: "Index of the word set in the accent color. Defaults to the last.",
+    },
+    {
+      name: "hold",
+      type: "number",
+      default: "16",
+      description: "Frames the vertical columns hold before they turn.",
+    },
+    {
+      name: "stagger",
+      type: "number",
+      default: "5",
+      description: "Frames between words dropping into their columns.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      description: "Highlight color. Defaults to vermilion.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Stage color. Overrides the theme background.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Zen Kaku Gothic New\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Light or dark ground; ships both.",
+    },
+  ]}
+/>

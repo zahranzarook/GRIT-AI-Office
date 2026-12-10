@@ -1,0 +1,126 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { LightSignature } from "../lib/remocn/remocn/light-signature";
+
+const LightSignatureScene = () => (
+  <LightSignature
+    eyebrow="The all-new"
+    name="remocn"
+    tagline="Launch-video scenes, ready to render."
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="LightSignature"
+    component={LightSignatureScene}
+    durationInFrames={240}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+A streak of light chases across the name, igniting it as it passes and returning to settle, then the eyebrow and tagline fade in around it. Pass `eyebrow`, `name` or `logo`, `tagline` and `lightColor`. Ships light and dark.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "eyebrow",
+      type: "string",
+      default: "\"The all-new\"",
+      description: "Small line above the name.",
+    },
+    {
+      name: "name",
+      type: "string",
+      default: "\"remocn\"",
+      description: "Name the light ignites; Remocn renders the real logo.",
+    },
+    {
+      name: "logo",
+      type: "React.ReactNode",
+      description: "Mark set before the name, replacing the default.",
+    },
+    {
+      name: "tagline",
+      type: "string",
+      default: "\"Launch-video scenes, ready to render.\"",
+      description: "Line that fades in under the name.",
+    },
+    {
+      name: "lightColor",
+      type: "string",
+      default: "CHROME[0]",
+      description: "Colour of the travelling streak of light.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent colour for the mark and highlights; any CSS colour.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Stage fill colour; overrides the theme background.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Geist\"",
+      description: "Typeface for the tagline. Load the font in your project first.",
+    },
+    {
+      name: "sweep",
+      type: "number",
+      default: "40",
+      description: "Frames for the light to run from the center out to the edges.",
+    },
+    {
+      name: "glow",
+      type: "number",
+      default: "6",
+      description: "Blur radius of the bloom around the line on the dark theme.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "grain",
+      type: "boolean",
+      default: "true",
+      description: "Film grain over the scene.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback multiplier for the whole timeline; 1 is normal speed.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Dark or light palette and ground.",
+    },
+  ]}
+/>

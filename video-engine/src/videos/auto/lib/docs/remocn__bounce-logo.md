@@ -1,0 +1,114 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { BounceLogo } from "../lib/remocn/remocn/bounce-logo";
+
+const BounceLogoScene = () => (
+  <BounceLogo
+    brand="remocn"
+    line="Hit the corner."
+    accent="#3B5BFD"
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="BounceLogo"
+    component={BounceLogoScene}
+    durationInFrames={336}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+The wordmark bounces off the frame edges on a path solved backwards so the final hit always lands in a corner, where it blooms, glides to the centre as the lockup and `line` rises beneath. Pass `brand` and `line`. Ships light and dark.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "brand",
+      type: "string",
+      default: "\"remocn\"",
+      description: "Wordmark that bounces; Remocn renders the real logo.",
+    },
+    {
+      name: "line",
+      type: "string",
+      default: "\"Hit the corner.\"",
+      description: "Line under the final lockup; empty hides it.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent colour for the mark and highlights; any CSS colour.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Instrument Serif\"",
+      description: "Typeface for the line. Load the font in your project first.",
+    },
+    {
+      name: "logo",
+      type: "React.ReactNode",
+      description: "Replaces the remocn mark.",
+    },
+    {
+      name: "cornerAt",
+      type: "number",
+      default: "112",
+      description: "Frame of the dead-on corner hit; the bounce path is solved back from it.",
+    },
+    {
+      name: "flip",
+      type: "boolean",
+      default: "true",
+      description: "Flip the wordmark between ink and accent on every edge hit.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "grain",
+      type: "boolean",
+      default: "true",
+      description: "Film grain over the scene.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Dark or light palette and ground.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback multiplier for the whole timeline; 1 is normal speed.",
+    },
+  ]}
+/>

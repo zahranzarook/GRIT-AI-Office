@@ -1,0 +1,131 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { GlyphBlockDecode } from "../lib/remocn/remocn/glyph-block-decode";
+
+const GlyphBlockDecodeScene = () => (
+  <GlyphBlockDecode
+    name="Remocn Studio"
+    url="remocn.dev/studio"
+    images={["https://example.com/a.jpg", "https://example.com/b.jpg"]}
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="GlyphBlockDecode"
+    component={GlyphBlockDecodeScene}
+    durationInFrames={276}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+Blocky fragments, some filled with photos or flat colour, scramble and decode into `name`; the `url` decodes after it and a rule draws underneath. Pass `name`, `url` and, to use your own pictures, `images` (the default photos only exist in the Remocn repo). Ships light and dark.
+
+The ground is a live gradients.sh shader (`GshGround`), installed with the component as `@remocn/gsh`. Pick another look with the `ground` preset prop.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "name",
+      type: "string",
+      default: "\"Remocn Studio\"",
+      description: "Main text that decodes out of the blocks.",
+    },
+    {
+      name: "url",
+      type: "string",
+      default: "\"remocn.dev/studio\"",
+      description: "Second line that decodes after the name and is underlined.",
+    },
+    {
+      name: "images",
+      type: "string[]",
+      default: "DEFAULT_IMAGES",
+      description: "Photos shown inside the blocks; URLs or staticFile paths.",
+    },
+    {
+      name: "blockColors",
+      type: "string[]",
+      description: "Flat colours used for the non-photo blocks.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      description: "Accent colour for the mark and highlights; any CSS colour.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Colour of the decoded text.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Solid fill in place of the gradient ground; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Geist\"",
+      description: "Typeface for the name and URL. Load the font in your project first.",
+    },
+    {
+      name: "fontWeight",
+      type: "number",
+      default: "400",
+      description: "Weight of the name.",
+    },
+    {
+      name: "underline",
+      type: "boolean",
+      default: "true",
+      description: "The last URL block stretches into an underline.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Dark or light palette and ground.",
+    },
+    {
+      name: "ground",
+      type: "GshPresetId",
+      description: "Shader preset id for the gradients.sh background ground.",
+    },
+    {
+      name: "groundParams",
+      type: "Partial<GradientParams>",
+      description: "Custom shader parameters for the ground, used instead of the theme default.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback multiplier for the whole timeline; 1 is normal speed.",
+    },
+    {
+      name: "seed",
+      type: "number",
+      default: "7",
+      description: "Number that changes the random block layout.",
+    },
+  ]}
+/>

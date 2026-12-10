@@ -1,0 +1,44 @@
+{
+ "duration": 16.02,
+ "engine": "edge",
+ "sentences": [
+  {
+   "i": 0,
+   "beat": "hook",
+   "say": "Tom spent all afternoon cooking a perfect dinner for Mia.",
+   "start": 0.25,
+   "end": 3.85
+  },
+  {
+   "i": 1,
+   "beat": "story",
+   "say": "Close your eyes, honey, dinner is finally ready.",
+   "start": 4.1,
+   "end": 6.98,
+   "who": "tom"
+  },
+  {
+   "i": 2,
+   "beat": "story",
+   "say": "It smells amazing, I cannot wait to taste it.",
+   "start": 7.23,
+   "end": 10.47,
+   "who": "mia"
+  },
+  {
+   "i": 3,
+   "beat": "story",
+   "say": "Nobody ever cooks a fish for me in this house.",
+   "start": 10.72,
+   "end": 14.32,
+   "who": "cat"
+  },
+  {
+   "i": 4,
+   "beat": "cta",
+   "say": "Follow for more.",
+   "start": 14.57,
+   "end": 15.77
+  }
+ ]
+}

@@ -1,0 +1,105 @@
+In Remotion, Stripe Mask reveals a bold two-sentence headline through slanted diagonal stripes that wipe it into view one band after another. Use it when a statement should arrive with a graphic, striped reveal instead of a fade.
+
+## Good to know
+
+- Length: 100 frames of motion at 30 fps (200 at 60 fps) with the default props. That is the minimum for its `Sequence`; add your own hold on top. The Usage example below is a 60 fps composition, so the numbers it hands to Remotion (`durationInFrames`, `Sequence` lengths) are doubled. The component's own props counted in frames stay in 30 fps frames at any frame rate, see [Frame rate](/docs/getting-started/installation#frame-rate).
+- Installs: `remotion`, `@remotion/google-fonts` from npm, plus the remocn helpers `frame-rate`, `timeline`. The shadcn CLI copies the source into your project.
+- Font: loads Oswald itself through `@remotion/google-fonts`. Pass `fontFamily` to use your own face, and load that font in your project.
+
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { StripeMask } from "../lib/remocn/remocn/stripe-mask";
+
+const StripeMaskScene = () => <StripeMask title="Faster. Every frame." slant={18} />;
+
+export const RemotionRoot = () => (
+  <Composition
+    id="StripeMask"
+    component={StripeMaskScene}
+    durationInFrames={260}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+Slanted stripes sweep in and mask the headline into view, then widen and retract, one line per sentence. Pass `title` (it breaks after each sentence) and `slant`; it ships light and dark.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "title",
+      type: "string",
+      default: "\"Faster. Every frame.\"",
+      description: "Headline. Breaks into a new line after each sentence.",
+    },
+    {
+      name: "slant",
+      type: "number",
+      default: "18",
+      description: "Stripe slant in degrees, leaning right.",
+    },
+    {
+      name: "stagger",
+      type: "number",
+      default: "5",
+      description: "Frames between the three bars as they sweep in.",
+    },
+    {
+      name: "hold",
+      type: "number",
+      default: "10",
+      description: "Frames the full slab holds before it breaks back into bars.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent colour (any CSS colour).",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Oswald\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Colour scheme; ships light and dark.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback multiplier; above 1 plays faster.",
+    },
+  ]}
+/>

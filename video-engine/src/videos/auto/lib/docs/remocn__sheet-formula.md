@@ -1,0 +1,145 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { SheetFormula } from "../lib/remocn/remocn/sheet-formula";
+
+const SheetFormulaScene = () => (
+  <SheetFormula
+    formula="=D2/C2"
+    formulaHeader="ARPU"
+    valueFormat="currency"
+    chartTitle="ARPU by month"
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="SheetFormula"
+    component={SheetFormulaScene}
+    durationInFrames={580}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+A sheet window types `formula` into the first cell of a new column, the cursor drags the fill handle to copy it down every row, then the chart button drops an animated bar chart of the results. Pass `rows` (month, signups, paid, revenue), `formula` (references use columns A to D from row 2), `formulaHeader`, `valueFormat` and `chartTitle`; `lines` are three captions beside the sheet. Ships light and dark.
+
+The ground is a live gradients.sh shader (`GshGround`), installed with the component as `@remocn/gsh`. Pick another look with the `ground` preset prop.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "rows",
+      type: "SheetRow[]",
+      default: "DEFAULT_ROWS",
+      description: "Data rows: month, signups, paid and revenue",
+    },
+    {
+      name: "formula",
+      type: "string",
+      default: "\"=D2/C2\"",
+      description: "Formula typed into the first new cell; references use columns A to D",
+    },
+    {
+      name: "formulaHeader",
+      type: "string",
+      default: "\"ARPU\"",
+      description: "Header of the formula column",
+    },
+    {
+      name: "valueFormat",
+      type: "\"currency\" | \"percent\" | \"number\"",
+      default: "\"currency\"",
+      description: "Format of computed values: currency, percent or number",
+    },
+    {
+      name: "title",
+      type: "string",
+      default: "\"Signups 2026\"",
+      description: "Sheet title in the window",
+    },
+    {
+      name: "chartTitle",
+      type: "string",
+      default: "\"ARPU by month\"",
+      description: "Title of the chart that drops in",
+    },
+    {
+      name: "sheetName",
+      type: "string",
+      default: "\"Signups\"",
+      description: "Name of the active sheet tab.",
+    },
+    {
+      name: "charFrames",
+      type: "number",
+      default: "3",
+      description: "Frames per typed character of the formula.",
+    },
+    {
+      name: "theme",
+      type: "\"light\" | \"dark\"",
+      default: "\"light\"",
+      description: "Light or dark palette",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent color for highlights, buttons and progress",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color of the lines beside the sheet; overrides the theme ink.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Instrument Sans\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier for the whole timeline",
+    },
+    {
+      name: "lines",
+      type: "[string, string, string]",
+      description: "Three captions beside the sheet: type, fill, chart",
+    },
+    {
+      name: "ground",
+      type: "GshPresetId",
+      description: "gradients.sh preset id for the backdrop shader",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Solid fill in place of the gradient ground; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "groundParams",
+      type: "Partial<GradientParams>",
+      description: "Overrides for the backdrop shader parameters",
+    },
+  ]}
+/>

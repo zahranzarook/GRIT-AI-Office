@@ -1,0 +1,108 @@
+In Remotion, Type Wall fills the whole frame with rows of one word that scroll in alternating directions at different speeds, in heavy, narrow and outline styles, with an accent band across the middle. Use it for a loud full-screen section title or manifesto word.
+
+## Good to know
+
+- Length: sustained. It plays for as long as its `Sequence` runs.
+- Installs: `remotion`, `@remotion/google-fonts` from npm, plus the remocn helpers `frame-rate`, `timeline`. The shadcn CLI copies the source into your project.
+- Font: loads Anton and Inter itself through `@remotion/google-fonts`. Pass `fontFamily` to use your own face, and load that font in your project.
+- It loops for as long as its `Sequence` runs and has no exit of its own; cut to the next scene.
+
+## Usage
+
+```tsx
+// src/Root.tsx
+import { AbsoluteFill, Composition } from "remotion";
+import { TypeWall } from "../lib/remocn/remocn/type-wall";
+
+const Wall = () => (
+  <AbsoluteFill style={{ backgroundColor: "#2b3bff" }}>
+    <TypeWall text="MOTION" accent="#ff4d1a" accentText="#111111" />
+  </AbsoluteFill>
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="TypeWall"
+    component={Wall}
+    durationInFrames={300}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+Rows are `fontSize` tall and stack without gaps from the center row outward
+until the frame is covered. Faces alternate between heavy Inter, narrow Anton
+and outline Inter; Anton is scaled so its capitals match Inter's cap height.
+The center row runs on the `accent` band. Neighbors run in opposite
+directions, and each row gets its own speed and starting phase from `seed`, so
+the wall never lines up into columns.
+
+On the way in, each row wipes open from the side it enters and streams a few
+tokens past before it slows to cruise, staggered two frames per row from the
+center outward. The band grows from the middle over frames 6 to 20. After
+that the wall runs for as long as the sequence lasts.
+
+The wall is the one component of this set that defaults to capitals: the
+effect is a wall of type. Each row loops by moving whole tokens, so it never
+measures text. The component fills its parent and paints no background
+outside the band.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "text",
+      type: "string",
+      default: "\"MOTION\"",
+      description: "The word repeated in every row",
+    },
+    {
+      name: "separator",
+      type: "string",
+      default: "\"·\"",
+      description: "Glyph between repeats",
+    },
+    {
+      name: "fontSize",
+      type: "number",
+      default: "64",
+      description: "Row height in reference px at 720p",
+    },
+    {
+      name: "color",
+      type: "string",
+      default: "\"#fafafa\"",
+      description: "Text and outline color",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#D97757\"",
+      description: "Band behind the center row",
+    },
+    {
+      name: "accentText",
+      type: "string",
+      default: "\"#0a0a0a\"",
+      description: "Text color on the band",
+    },
+    {
+      name: "seed",
+      type: "number",
+      default: "7",
+      description: "Seed for each row's speed and phase",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Timeline speed multiplier",
+    },
+    {
+      name: "className",
+      type: "string",
+      description: "Optional className passed to the wrapper",
+    },
+  ]}
+/>

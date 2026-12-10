@@ -1,0 +1,114 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { InkBloom } from "../lib/remocn/remocn/ink-bloom";
+
+const InkBloomScene = () => (
+  <InkBloom
+    name="remocn"
+    seed={3}
+    theme="light"
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="InkBloom"
+    component={InkBloomScene}
+    durationInFrames={400}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+A drop of ink falls onto the page, blooms outward in an organic shape, then thins and resolves into the lockup of logo and `name`. Pass `name`, or your own `logo`, and `seed` to change the bloom. The theme prop switches off-white paper with dark ink (default) to light ink on black.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "logo",
+      type: "React.ReactNode",
+      description: "Replaces the Remocn logo in the final lockup.",
+    },
+    {
+      name: "name",
+      type: "string",
+      default: "\"remocn\"",
+      description: "Name set beside the logo.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent colour for the mark and highlights; any CSS colour.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Fraunces\"",
+      description: "Typeface for the name beside a custom logo. Load the font in your project first.",
+    },
+    {
+      name: "resolveAt",
+      type: "number",
+      default: "100",
+      description: "Frame the lockup starts to condense out of the ink.",
+    },
+    {
+      name: "sink",
+      type: "number",
+      default: "0.33",
+      description: "How far the ink ring sinks, as a share of the frame height.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "grain",
+      type: "boolean",
+      default: "true",
+      description: "Film grain over the scene.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback multiplier for the whole timeline; 1 is normal speed.",
+    },
+    {
+      name: "theme",
+      type: "\"light\" | \"dark\"",
+      default: "\"light\"",
+      description: "Light is off-white paper with dark ink (default); dark is the reverse.",
+    },
+    {
+      name: "seed",
+      type: "number",
+      default: "3",
+      description: "Number that changes the shape of the bloom.",
+    },
+  ]}
+/>

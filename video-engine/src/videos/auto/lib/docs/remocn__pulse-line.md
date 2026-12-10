@@ -1,0 +1,117 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { PulseLine } from "../lib/remocn/remocn/pulse-line";
+
+const PulseLineScene = () => (
+  <PulseLine text="Every frame has a pulse." highlight="a pulse." beats={2} />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="PulseLine"
+    component={PulseLineScene}
+    durationInFrames={260}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+A heartbeat pulse travels through the headline glyphs and lights the highlight phrase in an aurora gradient, then the caption fades in. Pass `text`, `highlight`, `caption` and `beats` (1 to 4 pulses); it ships light and dark.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "text",
+      type: "string",
+      default: "\"Every frame has a pulse.\"",
+      description: "The headline the pulse runs through.",
+    },
+    {
+      name: "highlight",
+      type: "string",
+      default: "\"a pulse.\"",
+      description: "Trailing phrase tinted with the aurora gradient.",
+    },
+    {
+      name: "caption",
+      type: "string",
+      default: "\"Motion components for Remotion. Copy one in, own every frame.\"",
+      description: "Small line under the headline; empty to hide.",
+    },
+    {
+      name: "beats",
+      type: "number",
+      default: "2",
+      description: "Number of pulses, from 1 to 4.",
+    },
+    {
+      name: "amplitude",
+      type: "number",
+      default: "1",
+      description: "Height of the pulse wave as it runs through the letters; 1 is the default lift.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent colour (any CSS colour).",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color as a hex value; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Inter Tight\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "fontWeight",
+      type: "number",
+      default: "500",
+      description: "Weight of the line.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "grain",
+      type: "boolean",
+      default: "true",
+      description: "Film grain over the scene.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback multiplier; above 1 plays faster.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Colour scheme; ships light and dark.",
+    },
+  ]}
+/>

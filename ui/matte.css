@@ -1,0 +1,149 @@
+/* ═══════════════ GRIT AI Office · matte, soft-shadow look ═══════════════
+   Soft raised cards and recessed wells in one muted tone, no outlines, no glows, small thin controls and one set of
+   line icons (ui/icons.js). Loaded last: it re-points the shared tokens and quiets every glow. Accent colours stay
+   muted (mixed into the surface) so nothing looks like a light source. */
+
+html[data-mode="dark"]{
+  --page:#1B1C22; --mt-bg:#1E1F26; --mt-bg-hi:#23242C; --mt-bg-lo:#18191E; --mt-black:#141519;
+  --neu-dark:rgba(0,0,0,.55); --neu-light:rgba(255,255,255,.035);
+}
+html[data-mode="midnight"]{
+  --page:#151A2A; --mt-bg:#182035; --mt-bg-hi:#1C253D; --mt-bg-lo:#121829; --mt-black:#0E1322;
+  --neu-dark:rgba(2,6,18,.6); --neu-light:rgba(170,190,255,.04);
+}
+html[data-mode="light"]{
+  --page:#E6E8EE; --mt-bg:#E9EBF1; --mt-bg-hi:#EEF0F5; --mt-bg-lo:#DFE2E9; --mt-black:#D8DBE3;
+  --neu-dark:rgba(150,158,178,.55); --neu-light:rgba(255,255,255,.95);
+}
+html[data-mode]{
+  --mt-rim:transparent; --line:transparent; --line2:transparent; --mt-line:transparent; --mt-panel:var(--mt-bg);
+  --neu-out:6px 6px 14px var(--neu-dark),-5px -5px 12px var(--neu-light);
+  --neu-out-sm:3px 3px 8px var(--neu-dark),-3px -3px 7px var(--neu-light);
+  --neu-in:inset 3px 3px 7px var(--neu-dark),inset -3px -3px 7px var(--neu-light);
+  --neu-in-sm:inset 2px 2px 5px var(--neu-dark),inset -2px -2px 5px var(--neu-light);
+  --mt-raised:var(--neu-out); --mt-raised-sm:var(--neu-out-sm); --mt-raised-xs:var(--neu-out-sm);
+  --mt-well:var(--neu-in); --mt-well-sm:var(--neu-in-sm); --mt-pressed:var(--neu-in-sm);
+  --mt-primary:var(--neu-out-sm);
+  --acc-soft:color-mix(in srgb,var(--mt-accent) 72%,var(--mt-bg));
+  --acc-tint:color-mix(in srgb,var(--mt-accent) 14%,var(--mt-bg));
+  --glow:0;
+}
+
+/* page: one flat tone, no light blobs */
+html[data-mode],html[data-mode] body{background:var(--page)}
+html[data-mode] .bg{background:var(--page)}
+html[data-mode] .grain,html[data-mode] .blob{display:none}
+
+/* raised surfaces */
+html[data-mode] .glass,html[data-mode] .botcard,html[data-mode] .team,html[data-mode] .brand,html[data-mode] .run,
+html[data-mode] .rule,html[data-mode] .result,html[data-mode] .account,html[data-mode] .mail,html[data-mode] .job,
+html[data-mode] .st-card,html[data-mode] .mem,html[data-mode] .avp-o,html[data-mode] .ap-mode,html[data-mode] .guide-cta,
+html[data-mode] .st-form,html[data-mode] .switch,html[data-mode] .help,html[data-mode] .note,html[data-mode] .health{
+  background:var(--mt-bg);border-color:transparent;box-shadow:var(--neu-out-sm)}
+html[data-mode] .botcard,html[data-mode] .team,html[data-mode] .brand,html[data-mode] .st-card,html[data-mode] .guide-cta{border-radius:22px;box-shadow:var(--neu-out)}
+html[data-mode] .switch,html[data-mode] .run,html[data-mode] .mem{border-radius:16px}
+html[data-mode] .sheet{background:var(--page);border:0;box-shadow:0 -12px 40px var(--neu-dark)}
+html[data-mode] .top,html[data-mode] .tabs{background:var(--mt-bg);border:0;box-shadow:var(--neu-out)}
+
+/* no glows anywhere */
+html[data-mode] .botcard::before{display:none}
+html[data-mode] .botcard .face{background:var(--mt-bg);border:0;box-shadow:var(--neu-in-sm);color:var(--mt-ink-soft);font-size:18px}
+html[data-mode] .botcard .face .ico{width:20px;height:20px}
+html[data-mode] .agent svg,html[data-mode] .agent.speaking svg{filter:none}
+html[data-mode] .dot.ok,html[data-mode] .dot{box-shadow:none}
+html[data-mode] .botcard:hover{transform:none}
+
+/* recessed wells: inputs, the composer, selected states */
+html[data-mode] input:not([type=checkbox]):not([type=color]):not([type=file]),html[data-mode] textarea,html[data-mode] select,
+html[data-mode] .composer,html[data-mode] .vf-path,html[data-mode] .modes,html[data-mode] .logo-pick .nologo{
+  background:var(--mt-bg-lo);border:0;box-shadow:var(--neu-in-sm);border-radius:12px}
+html[data-mode] input:focus,html[data-mode] textarea:focus,html[data-mode] select:focus{box-shadow:var(--neu-in-sm),0 0 0 2px color-mix(in srgb,var(--mt-accent) 30%,transparent)}
+html[data-mode] input[type=color]{border:0;border-radius:10px;background:var(--mt-bg);box-shadow:var(--neu-out-sm);padding:4px}
+
+/* small, thin buttons */
+html[data-mode] .pill-btn{padding:6px 12px;min-height:30px;font-size:12px;font-weight:500;border-radius:10px;border:0;background:var(--mt-bg);color:var(--mt-ink-soft);box-shadow:var(--neu-out-sm);display:inline-flex;align-items:center;gap:6px}
+html[data-mode] .pill-btn:hover{background:var(--mt-bg-hi);color:var(--mt-ink)}
+html[data-mode] .pill-btn:active{box-shadow:var(--neu-in-sm)}
+html[data-mode] .pill-btn.accent{background:var(--acc-soft);color:var(--mt-on-accent);box-shadow:var(--neu-out-sm)}
+html[data-mode] .pill-btn.accent:hover{background:color-mix(in srgb,var(--mt-accent) 82%,var(--mt-bg))}
+html[data-mode] .pill-btn.danger{color:#d77a7a}
+html[data-mode] .act{padding:4px 9px;font-size:11.5px;border-radius:9px;border:0;background:var(--mt-bg);color:var(--mt-ink-soft);box-shadow:var(--neu-out-sm);text-transform:none;letter-spacing:0}
+html[data-mode] .act:hover{color:var(--mt-ink)}
+html[data-mode] .act.primary{background:var(--acc-soft);color:var(--mt-on-accent)}
+html[data-mode] .icon-btn{border:0;background:var(--mt-bg);box-shadow:var(--neu-out-sm);border-radius:12px}
+html[data-mode] .icon-btn:active{box-shadow:var(--neu-in-sm)}
+html[data-mode] .sheet-actions .pill-btn{min-height:36px;font-size:12.5px}
+
+/* chips, pills, segments: raised when off, pressed in when on */
+html[data-mode] .chip,html[data-mode] .dept,html[data-mode] .seg button,html[data-mode] .ap-accent,html[data-mode] .g-steps span,
+html[data-mode] .days button,html[data-mode] .tag{border:0;background:var(--mt-bg);box-shadow:var(--neu-out-sm);color:var(--mt-ink-soft)}
+html[data-mode] .chip,html[data-mode] .dept,html[data-mode] .seg button{padding:6px 12px;font-size:12px}
+html[data-mode] .tag{box-shadow:var(--neu-in-sm);font-size:10.5px}
+html[data-mode] .chip.on,html[data-mode] .dept.on,html[data-mode] .seg button.on,html[data-mode] .ap-accent.on,html[data-mode] .days button.on,
+html[data-mode] .mem.on,html[data-mode] .st-card.on,html[data-mode] .avp-o.on,html[data-mode] .ap-mode.on,html[data-mode] .modes button.on,
+html[data-mode] .tabs button.on{background:var(--mt-bg-lo);box-shadow:var(--neu-in-sm);color:var(--mt-ink);border-color:transparent}
+html[data-mode] .g-steps span.on{background:var(--mt-bg-lo);box-shadow:var(--neu-in-sm);color:var(--mt-accent)}
+html[data-mode] .dept i{background:transparent;color:var(--mt-accent);box-shadow:var(--neu-in-sm)}
+html[data-mode] .dept.add{border:0;opacity:.75}
+html[data-mode] .modes button.on{background:var(--mt-bg)}
+html[data-mode] .tabs button.on svg{stroke:var(--mt-accent)}
+html[data-mode] .team .node,html[data-mode] .tstep .n{background:var(--mt-bg-lo);border:0;box-shadow:var(--neu-in-sm);color:var(--mt-ink-soft)}
+
+/* toggles: a recessed track with a raised knob; the knob takes the accent when on */
+html[data-mode] .switch .k{background:var(--mt-bg-lo);box-shadow:var(--neu-in-sm);width:38px;height:22px}
+html[data-mode] .switch .k::after{top:3px;left:3px;width:16px;height:16px;background:var(--mt-bg-hi);box-shadow:1px 1px 3px var(--neu-dark)}
+html[data-mode] .switch input:checked+.k{background:var(--mt-bg-lo)}
+html[data-mode] .switch input:checked+.k::after{background:var(--acc-soft);transform:translateX(16px)}
+html[data-mode] .switch span:first-child{display:flex;align-items:center;gap:8px;font-size:12.8px}
+
+/* icons: one stroke, one size */
+.ico{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none;stroke:currentColor}
+html[data-mode] .pill-btn .ico,html[data-mode] .act .ico{width:14px;height:14px;opacity:.85}
+html[data-mode] .dept .ico{width:15px;height:15px}
+
+/* the assistant: calm, no halo */
+html[data-mode] .agent canvas.agent-canvas{filter:saturate(.8)}
+html[data-mode] .logo,html[data-mode] .mic,html[data-mode] .send.on{background:var(--acc-soft);box-shadow:var(--neu-out-sm);border:0}
+html[data-mode] .mic.live{background:color-mix(in srgb,var(--mt-accent) 85%,var(--mt-bg))}
+html[data-mode] .health{border-radius:16px}
+
+/* first-run setup screens */
+#setup{position:fixed;inset:0;z-index:200;background:var(--page);display:grid;place-items:center;padding:24px;overflow:auto}
+.su-card{width:min(680px,100%);max-height:calc(100vh - 48px);display:flex;flex-direction:column;background:var(--mt-bg);border-radius:28px;box-shadow:var(--neu-out);padding:26px 28px 22px}
+.su-head{display:flex;align-items:center;justify-content:space-between}
+.su-brand{display:flex;align-items:center;gap:10px}.su-brand b{letter-spacing:.08em;font-size:13px}
+.su-brand .logo{width:28px;height:28px;border-radius:9px;display:grid;place-items:center}
+.su-skip{background:none;border:0;color:var(--mt-sub);font:inherit;font-size:12px;cursor:pointer}
+.su-steps{display:flex;gap:6px;margin:16px 0 18px}
+.su-steps span{flex:1;height:5px;border-radius:9px;background:var(--mt-bg-lo);box-shadow:var(--neu-in-sm)}
+.su-steps span.done,.su-steps span.on{background:var(--acc-soft);box-shadow:none}
+.su-steps span.on{opacity:.65}
+.su-body{overflow:auto;padding:2px 2px 6px}
+.su-body h1{font-size:28px;letter-spacing:-.02em;margin:6px 0 10px}
+.su-body h2{font-size:21px;margin:0 0 6px}
+.su-lead{color:var(--mt-ink-soft);font-size:14px;line-height:1.55;margin:0 0 16px}
+.su-hint{color:var(--mt-sub);font-size:12px}
+.su-err{color:#d77a7a;font-size:12.5px}
+.su-list{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:8px;color:var(--mt-ink-soft)}
+.su-box{padding:14px 16px;border-radius:18px;background:var(--mt-bg);box-shadow:var(--neu-out-sm);margin-bottom:12px}
+.su-box p{margin:6px 0 10px;color:var(--mt-ink-soft);font-size:13px}
+.su-box.ok b{color:var(--mt-ink)}
+.su-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.su-row.center{justify-content:center;margin-top:18px}
+.su-bar{height:8px;border-radius:9px;background:var(--mt-bg-lo);box-shadow:var(--neu-in-sm);overflow:hidden;margin:10px 0 6px}
+.su-bar i{display:block;height:100%;border-radius:9px;background:var(--acc-soft);transition:width .6s}
+.su-models{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px}
+.su-model{display:flex;flex-direction:column;gap:5px;padding:12px;border-radius:16px;background:var(--mt-bg);box-shadow:var(--neu-out-sm)}
+.su-model.on{box-shadow:var(--neu-in-sm);background:var(--mt-bg-lo)}
+.su-model small{color:var(--mt-accent);font-size:10.5px;text-transform:uppercase;letter-spacing:.08em}
+.su-model .pill-btn{align-self:flex-start;margin-top:4px}
+.su-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.su-opt{display:flex;flex-direction:column;gap:4px;text-align:left;padding:14px;border:0;border-radius:16px;background:var(--mt-bg);box-shadow:var(--neu-out-sm);color:inherit;font:inherit;cursor:pointer}
+.su-opt span{font-size:12px;color:var(--mt-sub)}
+.su-opt.on{box-shadow:var(--neu-in-sm);background:var(--mt-bg-lo)}
+.su-team{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.su-dept{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:16px;background:var(--mt-bg);box-shadow:var(--neu-out-sm);font-size:12.5px}
+.su-dept span{color:var(--mt-ink-soft);line-height:1.5}
+.su-foot{display:flex;justify-content:space-between;margin-top:16px}
+.su-foot .pill-btn{min-height:36px;padding:8px 18px;font-size:13px}
+.su-foot .pill-btn:disabled{opacity:.45;cursor:default}
+.su-done{text-align:center;padding:30px 10px}

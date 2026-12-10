@@ -1,0 +1,98 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { SelectReplace } from "../lib/remocn/remocn/select-replace";
+
+const SelectReplaceScene = () => (
+  <SelectReplace text="Draft it next week." edits={[{ from: "Draft", to: "Ship" }, { from: "next week", to: "tonight" }]} />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="SelectReplace"
+    component={SelectReplaceScene}
+    durationInFrames={340}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+The `text` shows, then each `edits` item selects a `from` phrase and swaps in its `to` replacement with a highlight. Pass `text` and `edits` with the phrases you want changed. It ships in light and dark through the `theme` prop.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "text",
+      type: "string",
+      default: "\"Draft it next week.\"",
+      description: "Starting sentence containing every `from` phrase.",
+    },
+    {
+      name: "edits",
+      type: "SelectReplaceEdit[]",
+      description: "List of `{ from, to }` replacements applied in order.",
+    },
+    {
+      name: "hold",
+      type: "number",
+      default: "9",
+      description: "Frames the selection holds before it is typed over.",
+    },
+    {
+      name: "fontWeight",
+      type: "number",
+      default: "500",
+      description: "Weight of the line; typed words stay in the italic serif.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent color override; falls back to the theme accent.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Geist\"",
+      description: "Typeface for the line; typed words keep the italic serif. Load the font in your project first.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Ships light and dark; picks the palette.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier for the whole timeline.",
+    },
+  ]}
+/>

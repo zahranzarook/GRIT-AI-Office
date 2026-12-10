@@ -1,0 +1,117 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { DistributionShift } from "../lib/remocn/remocn/distribution-shift";
+
+const DistributionShiftScene = () => (
+  <DistributionShift before={840} after={120} unit="ms" label="p99 latency" />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="DistributionShift"
+    component={DistributionShiftScene}
+    durationInFrames={340}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+A bell-shaped latency curve rises with a marker at its slow tail, then morphs left and tightens as the marker slides to the new value and the percent change appears. Pass `before` and `after` in the same `unit`, plus a `label` for the metric. Ships dark and light via `theme`.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "before",
+      type: "number",
+      default: "840",
+      description: "Starting value, such as p99 latency.",
+    },
+    {
+      name: "after",
+      type: "number",
+      default: "120",
+      description: "Final value after the improvement.",
+    },
+    {
+      name: "unit",
+      type: "string",
+      default: "\"ms\"",
+      description: "Unit appended to the values.",
+    },
+    {
+      name: "label",
+      type: "string",
+      default: "\"p99 latency\"",
+      description: "Name of the measured metric.",
+    },
+    {
+      name: "fromLabel",
+      type: "string",
+      default: "\"from\"",
+      description: "Word before the old value under the readout.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent color for the hero element.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Space Grotesk\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "shiftDuration",
+      type: "number",
+      default: "52",
+      description: "Frames the curve takes to morph from the old value to the new one.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "grain",
+      type: "boolean",
+      default: "true",
+      description: "Film grain over the scene.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Dark or light palette.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback multiplier.",
+    },
+  ]}
+/>

@@ -1,0 +1,102 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { RoundSlam } from "../lib/remocn/remocn/round-slam";
+
+const RoundSlamScene = () => <RoundSlam round="ROUND 2" call="DEPLOY!" />;
+
+export const RemotionRoot = () => (
+  <Composition
+    id="RoundSlam"
+    component={RoundSlamScene}
+    durationInFrames={220}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+'ROUND' then the number slam in with echoes and a shake, hold with a slow push, then the call ducks up to a label. The `call` word punches in bigger, cracks along a diagonal, and speed slashes open a band behind it before the logo rises. Pass `round` and `call`; it ships light and dark through `theme`.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "round",
+      type: "string",
+      default: "\"ROUND 1\"",
+      description: "The round call, slammed in first in two hits.",
+    },
+    {
+      name: "call",
+      type: "string",
+      default: "\"SHIP!\"",
+      description: "The finisher word, punched in bigger and cracked open by the slashes.",
+    },
+    {
+      name: "fontWeight",
+      type: "number",
+      default: "500",
+      description: "Weight of the round call and the call word.",
+    },
+    {
+      name: "shake",
+      type: "number",
+      default: "1",
+      description: "Strength of the camera shake on each hit; 0 turns it off.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Color of one of the thin speed slashes.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Unbounded\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "logo",
+      type: "React.ReactNode",
+      description: "Replaces the remocn mark.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Light or dark ground; ships both.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier.",
+    },
+  ]}
+/>

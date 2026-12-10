@@ -1,0 +1,13 @@
+data/
+.venv/
+outputs/
+dist/
+__pycache__/
+*.pyc
+.DS_Store
+video-engine/node_modules/
+video-engine/out/
+video-engine/public/voice/*
+video-engine/public/media/*
+video-engine/public/brand/
+video-engine/scripts/*.stories.json

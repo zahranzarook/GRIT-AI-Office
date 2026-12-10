@@ -1,0 +1,104 @@
+In Remotion, Unmask Line reveals a monospace line such as Out of stealth. letter by letter through a mask, with no typing cursor, and turns the last word green. Use it for a tech or developer-tool announcement.
+
+## Good to know
+
+- Length: 77 frames of motion at 30 fps (154 at 60 fps) with the default props. That is the minimum for its `Sequence`; add your own hold on top. The Usage example below is a 60 fps composition, so the numbers it hands to Remotion (`durationInFrames`, `Sequence` lengths) are doubled. The component's own props counted in frames stay in 30 fps frames at any frame rate, see [Frame rate](/docs/getting-started/installation#frame-rate).
+- Installs: `remotion`, `@remotion/google-fonts` from npm, plus the remocn helpers `frame-rate`, `timeline`. The shadcn CLI copies the source into your project.
+- Font: loads IBM Plex Mono itself through `@remotion/google-fonts`. Pass `fontFamily` to use your own face, and load that font in your project.
+
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { UnmaskLine } from "../lib/remocn/remocn/unmask-line";
+
+const UnmaskLineScene = () => <UnmaskLine lines={["Out of", "stealth."]} highlight={-1} />;
+
+export const RemotionRoot = () => (
+  <Composition
+    id="UnmaskLine"
+    component={UnmaskLineScene}
+    durationInFrames={240}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+Dots appear for each letter, breathe, then open into monospace characters line by line, with the chosen line tinted green. Pass `lines` and `highlight` (a line index; -1 means the last line); it ships light and dark.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "lines",
+      type: "string[]",
+      default: "[\"Out of\", \"stealth.\"]",
+      description: "Lines unmasked letter by letter.",
+    },
+    {
+      name: "highlight",
+      type: "number",
+      default: "-1",
+      description: "Index of the line tinted green; -1 is the last line.",
+    },
+    {
+      name: "openAt",
+      type: "number",
+      default: "38",
+      description: "Frame the dots start opening into letters.",
+    },
+    {
+      name: "stagger",
+      type: "number",
+      default: "2.2",
+      description: "Frames between letters opening.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      description: "Accent colour (any CSS colour).",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Overrides the theme background colour.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"IBM Plex Mono\"",
+      description: "Typeface for the copy; keep it monospaced so letters sit on the dot grid. Load the font in your project first.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback multiplier; above 1 plays faster.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Colour scheme; ships light and dark.",
+    },
+  ]}
+/>

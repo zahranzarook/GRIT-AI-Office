@@ -1,0 +1,118 @@
+In Remotion, Width Lock keeps a condensed line of text at a fixed width while one word in it cycles through options such as trailer, captions, launch video. Use it for a claim with one slot that cycles through deliverables.
+
+## Good to know
+
+- Length: 143 frames of motion at 30 fps (286 at 60 fps) with the default props. That is the minimum for its `Sequence`; add your own hold on top. The Usage example below is a 60 fps composition, so the numbers it hands to Remotion (`durationInFrames`, `Sequence` lengths) are doubled. The component's own props counted in frames stay in 30 fps frames at any frame rate, see [Frame rate](/docs/getting-started/installation#frame-rate).
+- Installs: `remotion`, `@remotion/google-fonts` from npm, plus the remocn helpers `glide`, `frame-rate`, `timeline`. The shadcn CLI copies the source into your project.
+- Font: loads Roboto Flex itself through `@remotion/google-fonts`. Pass `fontFamily` to use your own face, and load that font in your project.
+
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { WidthLock } from "../lib/remocn/remocn/width-lock";
+
+const WidthLockScene = () => (
+  <WidthLock before="Ship the" words={["trailer", "captions", "launch video"]} after="by tonight." />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="WidthLock"
+    component={WidthLockScene}
+    durationInFrames={340}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+The line holds a constant width while the middle word swaps through each entry in `words`. Pass `before`, `words` and `after`, and set `hold` for how long each word stays. It ships in light and dark through the `theme` prop.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "before",
+      type: "string",
+      default: "\"Ship the\"",
+      description: "Text before the swapping word.",
+    },
+    {
+      name: "words",
+      type: "string[]",
+      description: "Words swapped in order.",
+    },
+    {
+      name: "after",
+      type: "string",
+      default: "\"by tonight.\"",
+      description: "Text after the swapping word.",
+    },
+    {
+      name: "hold",
+      type: "number",
+      default: "30",
+      description: "Frames each state stays on screen before the next one.",
+    },
+    {
+      name: "fontWeight",
+      type: "number",
+      default: "480",
+      description: "Weight of the lines on the variable weight axis.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent color override; falls back to the theme accent.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background color override; falls back to the theme background.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Roboto Flex\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "grain",
+      type: "boolean",
+      default: "true",
+      description: "Film grain over the scene.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback speed multiplier for the whole timeline.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Ships light and dark; picks the palette.",
+    },
+  ]}
+/>

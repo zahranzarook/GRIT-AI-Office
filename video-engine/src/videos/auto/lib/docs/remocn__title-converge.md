@@ -1,0 +1,97 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { TitleConverge } from "../lib/remocn/remocn/title-converge";
+
+const TitleConvergeScene = () => (
+  <TitleConverge
+    word="remocn"
+    accent="#3B5BFD"
+    theme="dark"
+  />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="TitleConverge"
+    component={TitleConvergeScene}
+    durationInFrames={350}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+The camera starts tight on the middle of the word and pulls out as each letter of `word` drifts in along its own straight path and locks into place, then two rules slide in above and below. Remocn is set as the real logo. Pass `word`. Ships light and dark.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "word",
+      type: "string",
+      default: "\"remocn\"",
+      description: "Short word whose letters drift in; Remocn renders the real logo.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Accent colour for the mark and highlights; any CSS colour.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Dark or light palette and ground.",
+    },
+    {
+      name: "converge",
+      type: "number",
+      default: "128",
+      description: "Frame the camera settles and the last letter locks.",
+    },
+    {
+      name: "zoom",
+      type: "number",
+      default: "5",
+      description: "How far the camera starts zoomed in on the word.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Outline color of the letters as they drift in; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "grain",
+      type: "boolean",
+      default: "true",
+      description: "Film grain over the scene.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback multiplier for the whole timeline; 1 is normal speed.",
+    },
+  ]}
+/>

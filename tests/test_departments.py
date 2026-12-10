@@ -1,0 +1,127 @@
+"""Departments and teams: the starter departments, one home per bot, and a team run where work passes from
+member to member (the lead researcher's sheet reaches the email writer through the shared team folder)."""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+
+from core import agent, db, hire, store, tools  # noqa: E402
+
+
+class DepartmentTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="aio-depts-")
+        self.home = os.path.join(self.dir, "home")
+        os.makedirs(self.home)
+        self._env = os.environ.get("HOME")
+        os.environ["HOME"] = self.home
+        db.close()
+        db.DATA_DIR = store.DATA_DIR = os.path.join(self.dir, "data")
+        self._studio = store.STUDIO_DIR
+        store.STUDIO_DIR = os.path.join(self.home, "AI Office Files")
+        self._think, self._search = hire._think, tools.web_search
+
+    def tearDown(self):
+        hire._think, tools.web_search = self._think, self._search
+        db.close()
+        store.STUDIO_DIR = self._studio
+        if self._env is not None:
+            os.environ["HOME"] = self._env
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_starter_departments(self):
+        deps = {d["id"]: d for d in store.departments()}
+        self.assertEqual(list(deps), ["content", "marketing", "notes", "management"])
+        self.assertEqual(deps["content"]["members"], ["researcher", "writer", "creative", "editor"])
+        video = deps["content"]["teams"][0]
+        self.assertEqual(video["output"], "video")
+        self.assertEqual(video["steps"], ["researcher", "writer", "creative", "manager", "editor"])
+        bots = {b["id"] for b in store.bots()}
+        for d in deps.values():  # every starter member and step is a real bot
+            self.assertTrue(set(d["members"]) <= bots)
+            for t in d["teams"]:
+                self.assertTrue(set(t["steps"]) <= bots)
+        self.assertIn(4, db._applied(db.conn()))
+
+    def test_a_bot_lives_in_one_department(self):
+        deps = store.departments()
+        deps.append({"id": "sales", "name": "Sales", "members": ["data"], "teams": []})
+        store.save_departments(deps)
+        deps = {d["id"]: d for d in store.departments()}
+        self.assertNotIn("data", deps["marketing"]["members"])
+        self.assertEqual(deps["sales"]["members"], ["data"])
+
+    def test_deleting_all_departments_is_respected(self):
+        store.departments()
+        store.save_departments([])
+        self.assertEqual(store.departments(), [])
+
+    def test_team_passes_work_along(self):
+        seen = {}
+
+        def think(prompt):
+            first = "(none yet)" in prompt
+            if "lead researcher" in prompt:
+                seen["team_rules"] = "YOUR TEAM (Marketing · Leads to emails)" in prompt and "gyms in Sharjah" in prompt
+                return json.dumps({"tool": "sheet_add_rows", "args": {"file": "Leads.xlsx", "tab": "Leads",
+                                   "columns": ["Business", "Website", "Email"], "rows": [["Blue Gym", "bluegym.ae", "hi@bluegym.ae"]],
+                                   "unique_by": "Website"}} if first else {"tool": "finish", "args": {"summary": "1 lead"}})
+            if "email writer" in prompt:
+                seen["handoff"] = "WORK HANDED TO YOU BY Aiko" in prompt
+                if first:
+                    return json.dumps({"tool": "read_file", "args": {"name": "Leads.xlsx"}})
+                seen["read_leads"] = "bluegym.ae" in prompt
+                return json.dumps({"tool": "finish", "args": {"summary": "1 draft"}})
+            return json.dumps({"tool": "finish", "args": {"summary": "ok"}})
+
+        hire._think = think
+        step = lambda s: None
+        step.job = {"steps": [], "partial": []}
+        res = agent.run_department(step, "marketing", "lead-outreach", "gyms in Sharjah")
+        self.assertEqual([r["name"] for r in res], ["Aiko", "Mateo"])
+        self.assertTrue(all(r["status"] == "done" for r in res))
+        try:
+            import openpyxl  # noqa: F401  (the office installs it on first use; without it the sheet can't be read back)
+            want = {"team_rules": True, "handoff": True, "read_leads": True}
+        except ImportError:
+            want = dict(seen, team_rules=True, handoff=True)
+        self.assertEqual(seen, want)
+        folder = os.path.dirname(res[0]["path"])
+        self.assertTrue(folder.startswith(os.path.join(store.STUDIO_DIR, "Marketing", "Leads to emails")))
+
+    def test_video_team_works_for_its_own_page(self):
+        store.save_brands(store.brands() + [{"id": "yt2", "name": "Cooking Channel"}])  # a second page, no folder yet
+        deps = store.departments()
+        team = dict(deps[0]["teams"][0], id="cooking", name="Cooking videos", brand="yt2")
+        deps[0]["teams"].append(team)
+        store.save_departments(deps)
+        got = {}
+        real = agent.run_team
+        agent.run_team = lambda step, bot, given="", **kw: got.update(kw) or []
+        try:
+            agent.run_department(lambda s: None, "content", "cooking")
+        finally:
+            agent.run_team = real
+        self.assertEqual(got["ctx"]["brand"], "yt2")
+        self.assertEqual(got["flow"], ["researcher", "writer", "creative", "manager", "editor"])
+        self.assertEqual(store.brand("yt2")["folder"], "Cooking Channel")
+
+    def test_video_engine_ships_with_the_app(self):
+        from core import video
+        engine = os.path.join(os.path.dirname(HERE), "video-engine")
+        if os.path.isdir(engine):
+            self.assertEqual(os.path.realpath(video.APP_ENGINE), os.path.realpath(engine))
+            self.assertTrue(os.path.isdir(os.path.join(engine, "src", "videos", "auto")))
+
+    def test_unknown_team(self):
+        with self.assertRaises(RuntimeError):
+            agent.run_department(lambda s: None, "marketing", "nope")
+
+
+if __name__ == "__main__":
+    unittest.main()

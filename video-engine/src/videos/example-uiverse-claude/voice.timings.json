@@ -1,0 +1,89 @@
+{
+ "duration": 56.859,
+ "sentences": [
+  {
+   "i": 0,
+   "beat": "hook",
+   "say": "Every switch and button in this video is free.",
+   "start": 0.25,
+   "end": 2.423
+  },
+  {
+   "i": 1,
+   "beat": "context",
+   "say": "They come from Uiverse, which calls itself the largest open-source UI library.",
+   "start": 2.923,
+   "end": 7.828
+  },
+  {
+   "i": 2,
+   "beat": "context",
+   "say": "Thousands of elements, all M I T licensed.",
+   "start": 8.128,
+   "end": 10.72
+  },
+  {
+   "i": 3,
+   "beat": "reveal",
+   "say": "Each one has a ready-made prompt for an AI coding tool: the code, the creator's credit, and instructions.",
+   "start": 11.22,
+   "end": 17.614
+  },
+  {
+   "i": 4,
+   "beat": "demo",
+   "say": "I picked three: a glossy toggle, a matte hardware switch, and a soft neumorphic button.",
+   "start": 18.114,
+   "end": 22.9
+  },
+  {
+   "i": 5,
+   "beat": "demo",
+   "say": "Then I pasted each prompt into Claude.",
+   "start": 23.2,
+   "end": 25.385
+  },
+  {
+   "i": 6,
+   "beat": "demo",
+   "say": "It turned plain HTML and CSS into React components, kept the creator's credit, and dropped them into my Remotion project.",
+   "start": 25.685,
+   "end": 33.924
+  },
+  {
+   "i": 7,
+   "beat": "numbers",
+   "say": "Three prompts. Three components. No hand-written CSS.",
+   "start": 34.424,
+   "end": 37.876
+  },
+  {
+   "i": 8,
+   "beat": "why",
+   "say": "That's the trick: free open-source design, plus an AI that turns it into working code.",
+   "start": 38.376,
+   "end": 43.487
+  },
+  {
+   "i": 9,
+   "beat": "catch",
+   "say": "Want to use Uiverse yourself? Keep the creator's credit.",
+   "start": 43.987,
+   "end": 46.904
+  },
+  {
+   "i": 10,
+   "beat": "catch",
+   "say": "And note: Uiverse is free, but Claude Code needs a paid Claude plan or an API account.",
+   "start": 47.204,
+   "end": 52.835
+  },
+  {
+   "i": 11,
+   "beat": "cta",
+   "say": "Follow for more AI tool tricks. Links are in the description.",
+   "start": 53.335,
+   "end": 56.859
+  }
+ ]
+}

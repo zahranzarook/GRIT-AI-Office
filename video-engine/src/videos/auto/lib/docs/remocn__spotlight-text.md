@@ -1,0 +1,99 @@
+## Usage
+
+```tsx
+// src/Root.tsx
+import { Composition } from "remotion";
+import { SpotlightText } from "../lib/remocn/remocn/spotlight-text";
+
+const SpotlightTextScene = () => (
+  <SpotlightText title="Launch videos, in code." eyebrow="remocn 2.0" />
+);
+
+export const RemotionRoot = () => (
+  <Composition
+    id="SpotlightText"
+    component={SpotlightTextScene}
+    durationInFrames={360}
+    fps={60}
+    width={1280}
+    height={720}
+  />
+);
+```
+
+A soft spotlight enters and glides across the single-line headline, lighting it as it passes and widening until the whole line is lit. Pass `title` and `eyebrow`; it ships light and dark.
+
+<PropsTable title="Props"
+  rows={[
+    {
+      name: "title",
+      type: "string",
+      default: "\"Launch videos, in code.\"",
+      description: "The headline the light travels across. One line.",
+    },
+    {
+      name: "eyebrow",
+      type: "string",
+      default: "\"remocn 2.0\"",
+      description: "Tiny mono label above the headline's left edge. Empty to hide.",
+    },
+    {
+      name: "sweep",
+      type: "number",
+      default: "78",
+      description: "Frames for the light's pass across the headline.",
+    },
+    {
+      name: "spotSize",
+      type: "number",
+      default: "1.25",
+      description: "Radius of the travelling spotlight, in em of the headline.",
+    },
+    {
+      name: "accent",
+      type: "string",
+      default: "\"#3B5BFD\"",
+      description: "Faint tint at the rim of the spotlight, and the eyebrow marker.",
+    },
+    {
+      name: "ink",
+      type: "string",
+      description: "Text color of the lit headline, as hex; overrides the theme ink.",
+    },
+    {
+      name: "background",
+      type: "string",
+      description: "Background fill; pass \"transparent\" to drop it.",
+    },
+    {
+      name: "fontFamily",
+      type: "string",
+      default: "\"Geist\"",
+      description: "Typeface for the copy. Load the font in your project first.",
+    },
+    {
+      name: "scale",
+      type: "number",
+      default: "1",
+      description: "Size of the foreground around the frame's center; the background stays put.",
+    },
+    {
+      name: "delay",
+      type: "number",
+      default: "0",
+      description: "Frames to hold the first frame before anything moves.",
+    },
+    {
+      name: "speed",
+      type: "number",
+      default: "1",
+      description: "Playback multiplier.",
+    },
+    {
+      name: "theme",
+      type: "\"dark\" | \"light\"",
+      default: "\"dark\"",
+      description: "Colour scheme; ships light and dark.",
+    },
+  ]}
+/>

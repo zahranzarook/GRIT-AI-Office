@@ -1,0 +1,55 @@
+{
+ "duration": 21.869,
+ "engine": "kokoro",
+ "sentences": [
+  {
+   "i": 0,
+   "beat": "hook",
+   "say": "One seat changed history.",
+   "start": 0.25,
+   "end": 1.591
+  },
+  {
+   "i": 1,
+   "beat": "context",
+   "say": "December first, nineteen fifty-five, in Montgomery.",
+   "start": 2.091,
+   "end": 4.998
+  },
+  {
+   "i": 2,
+   "beat": "reveal",
+   "say": "A bus driver orders Rosa Parks to give up her seat for a white passenger.",
+   "start": 5.498,
+   "end": 9.639
+  },
+  {
+   "i": 3,
+   "beat": "reveal",
+   "say": "She refuses, and she is arrested.",
+   "start": 9.939,
+   "end": 11.79
+  },
+  {
+   "i": 4,
+   "beat": "numbers",
+   "say": "Black residents boycott the buses for three hundred eighty-one days.",
+   "start": 12.29,
+   "end": 15.779
+  },
+  {
+   "i": 5,
+   "beat": "why",
+   "say": "Then the Supreme Court rules bus segregation unconstitutional.",
+   "start": 16.279,
+   "end": 20.133
+  },
+  {
+   "i": 6,
+   "beat": "cta",
+   "say": "Follow for more history.",
+   "start": 20.633,
+   "end": 21.869
+  }
+ ]
+}
