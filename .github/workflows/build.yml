@@ -100,3 +100,36 @@ jobs:
             GRIT AI Office ${{ github.ref_name }} (beta, not yet signed).
             Mac: open the .dmg, drag the app to Applications, then right-click it › Open the first time.
             Windows: run the setup; if Windows says "Windows protected your PC", press More info › Run anyway.
+
+  publish:
+    name: Publish for customers (public releases repo)
+    # Needs a secret RELEASES_TOKEN: a GitHub token that can write to the public repo named below.
+    # The office checks .../releases/latest/download/latest.json there for new versions.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+      PUBLIC_REPO: zahranzarook/grit-ai-office-releases
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+      - name: Upload the installers and latest.json
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "No RELEASES_TOKEN secret: skipping the public release."; exit 0; fi
+          TAG="${GITHUB_REF_NAME}"; VER="${TAG#v}"
+          BASE="https://github.com/$PUBLIC_REPO/releases/download/$TAG"
+          mkdir -p pub && find out -type f \( -name '*.dmg' -o -name '*.exe' \) -exec cp {} pub/ \;
+          python3 - "$VER" "$BASE" > pub/latest.json <<'PY'
+          import json, os, sys
+          ver, base = sys.argv[1], sys.argv[2]
+          files = os.listdir("pub")
+          pick = lambda end: next((base + "/" + f for f in files if f.endswith(end)), "")
+          notes = open("packaging/whats-new.txt", encoding="utf-8").read().strip()
+          print(json.dumps({"version": ver, "notes": notes, "page": base.rsplit("/download/", 1)[0] + "/tag/" + "v" + ver,
+                            "downloads": {"mac_arm64": pick("mac-arm64.dmg"), "mac_x86_64": pick("mac-x86_64.dmg"), "windows": pick("windows-setup.exe")}}, indent=1))
+          PY
+          cat pub/latest.json
+          gh release create "$TAG" pub/* --repo "$PUBLIC_REPO" --title "GRIT AI Office $VER" --notes-file packaging/whats-new.txt

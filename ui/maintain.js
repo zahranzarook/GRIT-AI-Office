@@ -1,0 +1,133 @@
+/* Updates, Developer (Standard / Custom mode + the owner's own AI agent) and Report a problem. */
+(function () {
+  let M = null;
+  const get = async (check) => (M = await api("/api/maintain" + (check ? "?check=1" : "")));
+
+  function restartNow(note) {
+    openSheet(`<h2>Restarting…</h2><div class="sub">${esc(note || "The office is starting again. This takes a few seconds.")}</div>`);
+    api("/api/maintain/restart", {}).catch(() => {});
+    let tries = 0;
+    const wait = () => setTimeout(async () => {
+      tries++;
+      try { const r = await fetch("/", { cache: "no-store" }); if (r.ok && tries > 2) return location.reload(); } catch (e) {}
+      if (tries < 60) wait(); else openSheet(`<h2>Still starting</h2><div class="sub">Open GRIT AI Office again from your Applications or Start menu.</div>`);
+    }, 1000);
+    wait();
+  }
+
+  /* ── Updates ── */
+  async function openUpdates(check) {
+    openSheet(`<h2>Updates</h2><div class="sub">Checking…</div>`);
+    try { await get(check !== false); } catch (e) { return openSheet(`<h2>Updates</h2><div class="sub">${esc(e.message)}</div>`); }
+    const u = M.update, custom = M.mode === "custom";
+    let body;
+    if (u.available && !custom) body = `<div class="mt-card"><b>Version ${esc(u.version)} is available</b><span class="hint">You have ${esc(M.version)}.</span>
+        ${u.notes ? `<div class="mt-notes">${esc(u.notes)}</div>` : ""}
+        <span class="hint">Download the new installer and open it. Your agents, departments, brands, videos and settings stay as they are.</span>
+        <div class="sheet-actions"><button class="pill-btn accent" id="muGet">⬇ Download version ${esc(u.version)}</button></div></div>`;
+    else if (u.available && custom) body = `<div class="mt-card"><b>Version ${esc(u.version)} is out</b>
+        <span class="hint">You're in Custom mode, so official updates are paused. Return to Standard (Settings › Developer) to get it. Your custom copy is kept as a backup.</span>
+        <div class="sheet-actions"><button class="pill-btn" id="muDev">Open Developer</button></div></div>`;
+    else body = `<div class="mt-card"><b>${u.error ? "Couldn't check right now" : "You're up to date"}</b><span class="hint">${esc(u.error || "Version " + M.version + " is the latest.")}</span></div>`;
+    openSheet(`<h2>Updates</h2><div class="sub">Version ${esc(M.version)} · ${custom ? "Custom mode" : "Standard mode"}</div>${body}
+      <span class="hint" style="display:block;margin-top:10px">The office checks for a new version when it starts, by reading one small file online. Nothing about you or your work is sent.</span>
+      <div class="sheet-actions"><button class="pill-btn" id="muCheck">Check again</button></div>`);
+    $("#muCheck").onclick = () => openUpdates(true);
+    if ($("#muGet")) $("#muGet").onclick = async () => { await api("/api/maintain/update", {}); toast("Download started in your browser"); };
+    if ($("#muDev")) $("#muDev").onclick = () => openDeveloper();
+  }
+
+  /* ── Developer ── */
+  async function openDeveloper() {
+    try { await get(false); } catch (e) { return toast(e.message); }
+    const custom = M.mode === "custom";
+    const modeCard = (id, title, lines, on) => `<div class="mt-mode ${on ? "on" : ""}"><b>${title}${on ? ' <small>· on</small>' : ""}</b><span>${lines}</span></div>`;
+    let html = `<h2>Developer</h2><div class="sub">Let your own AI agent change this office, the way a developer would.</div>
+      <div class="mt-modes">${modeCard("standard", "Standard", "The official version. Code is locked. New versions install with one click.", !custom)}
+        ${modeCard("custom", "Custom", "Your AI agent can change anything. Official updates pause. You can come back any time.", custom)}</div>`;
+    if (!custom) {
+      html += `<div class="mt-card"><b>Connect your AI agent</b>
+        <span class="hint">Custom mode makes your own copy of the office's code. Claude Code, Codex, Gemini CLI, Antigravity, Cursor or VS Code can then read it and change it while you chat with them.</span>
+        <label class="switch"><span>I understand official updates pause while Custom mode is on, and fixing my changes is up to me and my agent</span><input type="checkbox" id="mdOk"><span class="k"></span></label>
+        <div class="sheet-actions"><button class="pill-btn accent" id="mdCustom">Turn on Custom mode</button></div></div>`;
+    } else {
+      const warn = M.failed && !M.running_custom ? `<div class="mt-card warn"><b>Your custom copy didn't start</b><span class="hint">${esc(M.failed)}. The official version is open so you're not locked out. Go back to an earlier point below, or ask your agent to fix it, then restart.</span></div>`
+        : !M.running_custom ? `<div class="mt-card warn"><b>Restart to start using your copy</b><span class="hint">Custom mode is on, but the office is still running the official code.</span><div class="sheet-actions"><button class="pill-btn accent" data-restart>Restart the office</button></div></div>` : "";
+      html += warn + `<div class="mt-card"><b>Connect your AI agent</b><span class="hint">Pick one. It opens on your copy of the code. Tell it what to change in plain English, then press Restart to see it.</span>
+        <div class="mt-agents">${M.agents.map(a => `<button class="mt-agent ${a.found ? "" : "off"}" data-agent="${a.id}" ${a.found ? "" : "disabled"}><b>${esc(a.name)}</b><small>${a.found ? (a.kind === "cli" ? "Opens in a terminal" : "Opens the app") : "Not installed"}</small></button>`).join("")}</div>
+        <span class="hint">Using another agent? Open the code folder and point your agent at it.</span>
+        <div class="sheet-actions"><button class="pill-btn" id="mdFolder">📁 Open the code folder</button><button class="pill-btn" id="mdSnap">Save a restore point</button><button class="pill-btn accent" data-restart>Restart the office</button></div></div>
+        <div class="mt-card"><b>Undo changes</b><span class="hint">A restore point is saved every time you open your agent. Going back saves the current state first, so it can be undone too.</span>
+        ${M.snapshots.length ? `<div class="mt-snaps">${M.snapshots.map(s => `<div class="mt-snap"><span><b>${esc(s.when)}</b> ${esc(s.label)}</span><button class="pill-btn" data-snap="${s.id}">Go back</button></div>`).join("")}</div>` : `<span class="hint">No restore points yet.</span>`}</div>
+        <div class="mt-card"><b>Return to Standard</b><span class="hint">Goes back to the official version and turns updates on again. Your custom copy is kept as a backup in the office's data folder. Your agents, departments, brands and videos don't change.</span>
+        <div class="sheet-actions"><button class="pill-btn" id="mdStandard">Return to Standard</button></div></div>`;
+    }
+    openSheet(html);
+    if ($("#mdCustom")) $("#mdCustom").onclick = async () => {
+      if (!$("#mdOk").checked) return toast("Tick the box first");
+      $("#mdCustom").disabled = true; $("#mdCustom").textContent = "Making your copy…";
+      try { await api("/api/maintain/custom", {}); restartNow("Custom mode is on. The office is starting from your own copy."); }
+      catch (e) { toast(e.message.slice(0, 90)); $("#mdCustom").disabled = false; $("#mdCustom").textContent = "Turn on Custom mode"; }
+    };
+    $$("[data-restart]").forEach(b => b.onclick = () => restartNow());
+    $$("[data-agent]").forEach(b => b.onclick = async () => {
+      try { const r = await api("/api/maintain/agent", { id: b.dataset.agent }); toast(r.how === "terminal" ? "Opening it in a terminal. Chat with it there." : "Opening it on your code"); openDeveloper(); }
+      catch (e) { toast(e.message.slice(0, 90)); }
+    });
+    if ($("#mdFolder")) $("#mdFolder").onclick = () => api("/api/maintain/folder", {}).catch(e => toast(e.message));
+    if ($("#mdSnap")) $("#mdSnap").onclick = async () => { await api("/api/maintain/snapshot", {}); toast("Restore point saved"); openDeveloper(); };
+    $$("[data-snap]").forEach(b => b.onclick = async () => {
+      if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Sure? Go back"; return; }
+      try { await api("/api/maintain/restore", { id: b.dataset.snap }); restartNow("Your code is back to that point. Restarting to use it."); }
+      catch (e) { toast(e.message.slice(0, 90)); }
+    });
+    if ($("#mdStandard")) $("#mdStandard").onclick = async () => {
+      const b = $("#mdStandard");
+      if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Sure? Return to Standard"; return; }
+      try { await api("/api/maintain/standard", {}); restartNow("Back to the official version. Your custom copy is saved as a backup."); }
+      catch (e) { toast(e.message.slice(0, 90)); }
+    };
+  }
+
+  /* ── Report a problem ── */
+  async function openReport(prefill) {
+    let details = "";
+    try { details = (await api("/api/report/preview")).details; } catch (e) {}
+    openSheet(`<h2>Report a problem</h2><div class="sub">Tell us what went wrong and we'll look into it.</div>
+      <div class="field"><label>What happened?</label><textarea id="rpWhat" style="min-height:110px" placeholder="What you did, what you expected, and what happened instead.">${esc(prefill || "")}</textarea></div>
+      <div class="field"><label>Your email (for a reply)</label><input id="rpMail" type="email" placeholder="you@example.com"></div>
+      <label class="switch"><span>Include technical details (version, system, recent errors)</span><input type="checkbox" id="rpInc" checked><span class="k"></span></label>
+      <details class="mt-details"><summary>See exactly what's included</summary><pre>${esc(details || "(nothing yet)")}</pre></details>
+      <span class="hint">API keys, passwords and email addresses are removed. The report is saved as a file on your Desktop and your email app opens with a message to us. Attach the file and press Send. Nothing is sent without you.</span>
+      <div class="sheet-actions"><button class="pill-btn" id="rpCancel">Cancel</button><button class="pill-btn accent" id="rpSend">Prepare the report</button></div>`);
+    $("#rpCancel").onclick = closeSheet;
+    $("#rpSend").onclick = async () => {
+      try {
+        const r = await api("/api/maintain/report", { what: $("#rpWhat").value, contact: $("#rpMail").value, include: $("#rpInc").checked });
+        openSheet(`<h2>Report ready</h2><div class="sub">Saved on your Desktop as <b>${esc(r.path.split(/[\\/]/).pop())}</b>.</div>
+          <span class="hint">${r.mailto ? "Your email app should be open with a message to " + esc(r.to) + ". Attach the file and send it." : "Email the file to the people who gave you the office."}
+          If your email app didn't open, send the file to ${esc(r.to || "support")} from any email.</span>
+          <div class="sheet-actions"><button class="pill-btn accent" id="rpDone">Done</button></div>`);
+        $("#rpDone").onclick = closeSheet;
+      } catch (e) { toast(e.message.slice(0, 90)); }
+    };
+  }
+
+  /* ── a slim bar when something needs the owner's attention ── */
+  async function notify() {
+    try { await get(false); } catch (e) { return; }
+    let text = "", go = null;
+    if (M.mode === "custom" && M.failed && !M.running_custom) { text = "Your custom copy didn't start, so the official version is open."; go = openDeveloper; }
+    else if (M.update.available && M.mode !== "custom") { text = "Version " + M.update.version + " is available."; go = () => openUpdates(false); }
+    if (!text) return;
+    const bar = document.createElement("div");
+    bar.className = "mt-bar";
+    bar.innerHTML = `<span>${esc(text)}</span><button class="pill-btn accent">See</button><button class="mt-x" aria-label="Close">✕</button>`;
+    bar.querySelector(".accent").onclick = () => { bar.remove(); go(); };
+    bar.querySelector(".mt-x").onclick = () => bar.remove();
+    document.body.appendChild(bar);
+  }
+
+  window.Maintain = { openUpdates, openDeveloper, openReport, notify };
+  setTimeout(notify, 4000);  // after the update check had a moment to run
+})();

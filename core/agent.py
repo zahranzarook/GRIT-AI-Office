@@ -104,6 +104,8 @@ def start_job(kind, fn, *args):
                 job["status"] = "stopped"
                 return
             traceback.print_exc()
+            from core import maintain
+            maintain.log_error("job %s" % kind, e)
             job["error"] = str(e)
             job["status"] = "error"
 
@@ -925,6 +927,8 @@ def run_team(step, bot_id, given_input="", solo=False, ctx=None, resume=False, f
             if (getattr(_cur, "job", None) or {}).get("stop"):
                 raise Stopped()
             data, status = str(e), "error"
+            from core import maintain
+            maintain.log_error("%s's work" % bot.get("name", "agent"), e)
             last = [s for s in ((getattr(_cur, "job", None) or {}).get("steps") or [])[-8:] if s]
             if last:  # what it was doing just before, so the real cause is visible in Recent runs
                 data += "\n\nLast steps:\n" + "\n".join("- " + s for s in last)

@@ -171,6 +171,14 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(models.advice(fresh=query.get("fresh", ["0"])[0] == "1"))
         elif path == "/api/folders":  # folder access: mode + the office's folders
             self.send_json({"mode": permissions.mode(), "folders": permissions.folders()})
+        elif path == "/api/maintain":  # version, Standard/Custom mode, updates, the owner's AI agents
+            from core import maintain
+            if query.get("check", ["0"])[0] == "1":
+                maintain.check_updates(force=True)
+            self.send_json(maintain.status())
+        elif path == "/api/report/preview":  # exactly the technical details a problem report would include
+            from core import maintain
+            self.send_json({"details": maintain.report_details()})
         elif path == "/api/setup/status":  # what the first-run setup screens show
             from core import setup
             self.send_json(setup.status())
@@ -188,6 +196,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.route_post(path, data)
         except Exception as e:
+            from core import maintain
+            maintain.log_error(path, e)
             self.send_json({"error": str(e)}, 400)
 
     def route_post(self, path, data):
@@ -346,6 +356,42 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": True})
             threading.Timer(0.5, lambda: os._exit(0)).start()
             return
+        if path.startswith("/api/maintain/"):  # Settings › Developer and updates: all owner-pressed buttons
+            from core import maintain
+            act = path.rsplit("/", 1)[1]
+            if act == "custom":
+                return self.send_json(maintain.go_custom())
+            if act == "standard":
+                return self.send_json(maintain.go_standard())
+            if act == "agent":
+                return self.send_json(maintain.open_agent(data.get("id", "")))
+            if act == "snapshot":
+                maintain.snapshot((data.get("label") or "Saved by you")[:80])
+                return self.send_json(maintain.status())
+            if act == "restore":
+                return self.send_json(maintain.restore(data.get("id", "")))
+            if act == "folder":
+                from core import runtime as rt
+                return self.send_json({"ok": rt.open_path(maintain.CUSTOM) is not False})
+            if act == "restart":
+                self.send_json({"ok": True})
+                return maintain.restart()
+            if act == "update":
+                link = maintain.status()["update"]["link"]
+                if not link:
+                    return self.send_json({"error": "No update to download."}, 400)
+                import webbrowser
+                webbrowser.open(link)
+                return self.send_json({"ok": True, "link": link})
+            if act == "report":
+                r = maintain.save_report(data.get("what", ""), data.get("contact", ""), data.get("include", True) is not False)
+                if r["mailto"]:
+                    import webbrowser
+                    webbrowser.open(r["mailto"])
+                from core import runtime as rt
+                rt.open_path(r["path"], reveal=True)
+                return self.send_json(r)
+            return self.send_json({"error": "unknown"}, 404)
         if path in ("/api/setup/engine", "/api/setup/video", "/api/setup/finish"):  # setup screens: owner-pressed buttons
             from core import setup
             if path == "/api/setup/engine":
@@ -499,6 +545,15 @@ def open_window(url):
 def main():
     os.makedirs(store.DATA_DIR, exist_ok=True)
     url = "http://127.0.0.1:%d/" % PORT
+    if "--wait-free" in sys.argv:  # restarting: give the old office a moment to close
+        import socket
+        import time
+        for _ in range(75):
+            try:
+                socket.create_connection(("127.0.0.1", PORT), timeout=0.3).close()
+                time.sleep(0.2)
+            except OSError:
+                break
     try:
         server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     except OSError:
@@ -507,6 +562,10 @@ def main():
             open_window(url)
         return
     agent.start_scheduler()
+    from core import maintain
+    maintain.started()
+    maintain.log("Office started · version %s · %s mode" % (maintain.version(), "custom" if maintain.running_custom() else "standard"))
+    threading.Thread(target=maintain.check_updates, daemon=True).start()  # reads one small file: is there a newer version?
     WINDOW["url"] = url
     wake.focus_window = focus_window
     if store.settings().get("wake_word"): wake.start()   # "Hey GRIT": prepares the offline voice model; the window does the listening

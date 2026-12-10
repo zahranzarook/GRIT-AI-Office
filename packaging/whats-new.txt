@@ -1,0 +1,1 @@
+First release: departments and teams, idea-to-video, brand and video-look guide, setup screens, updates, Developer mode (connect your own AI agent) and Report a problem.
