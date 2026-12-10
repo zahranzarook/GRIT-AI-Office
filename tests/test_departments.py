@@ -15,11 +15,12 @@ from core import agent, db, hire, store, tools  # noqa: E402
 
 class DepartmentTests(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp(prefix="aio-depts-")
+        self.dir = os.path.realpath(tempfile.mkdtemp(prefix="aio-depts-"))
         self.home = os.path.join(self.dir, "home")
         os.makedirs(self.home)
         self._env = os.environ.get("HOME")
-        os.environ["HOME"] = self.home
+        self._uprof = os.environ.get("USERPROFILE")
+        os.environ["HOME"] = os.environ["USERPROFILE"] = self.home  # Windows reads USERPROFILE for ~
         db.close()
         db.DATA_DIR = store.DATA_DIR = os.path.join(self.dir, "data")
         self._studio = store.STUDIO_DIR
@@ -32,6 +33,8 @@ class DepartmentTests(unittest.TestCase):
         store.STUDIO_DIR = self._studio
         if self._env is not None:
             os.environ["HOME"] = self._env
+        if self._uprof is not None:
+            os.environ["USERPROFILE"] = self._uprof
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def test_starter_departments(self):

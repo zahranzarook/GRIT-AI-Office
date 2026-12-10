@@ -67,7 +67,8 @@ class MaintainTests(unittest.TestCase):
         with open(latest, "w") as f:
             json.dump({"version": "1.3.0", "notes": "Faster videos",
                        "downloads": {"mac_arm64": "https://x/a.dmg", "mac_x86_64": "https://x/b.dmg", "windows": "https://x/c.exe"}}, f)
-        os.environ["AI_OFFICE_UPDATE_URL"] = "file://" + latest
+        import pathlib
+        os.environ["AI_OFFICE_UPDATE_URL"] = pathlib.Path(latest).as_uri()
         try:
             maintain.check_updates(force=True)
         finally:

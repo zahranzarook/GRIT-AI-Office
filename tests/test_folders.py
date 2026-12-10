@@ -14,13 +14,14 @@ from core import db, hire, permissions, store  # noqa: E402
 
 class FolderTests(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp(prefix="aio-folders-")
+        self.dir = os.path.realpath(tempfile.mkdtemp(prefix="aio-folders-"))
         self.home = os.path.join(self.dir, "home")
         os.makedirs(os.path.join(self.home, "Documents"))
         os.makedirs(os.path.join(self.home, "Desktop", "Clients"))
         os.makedirs(os.path.join(self.home, "Private"))
         self._env = os.environ.get("HOME")
-        os.environ["HOME"] = self.home
+        self._uprof = os.environ.get("USERPROFILE")
+        os.environ["HOME"] = os.environ["USERPROFILE"] = self.home  # Windows reads USERPROFILE for ~
         db.close()
         db.DATA_DIR = store.DATA_DIR = os.path.join(self.dir, "data")
         self._studio = store.STUDIO_DIR
@@ -31,6 +32,8 @@ class FolderTests(unittest.TestCase):
         store.STUDIO_DIR = self._studio
         if self._env is not None:
             os.environ["HOME"] = self._env
+        if self._uprof is not None:
+            os.environ["USERPROFILE"] = self._uprof
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def p(self, *parts):
