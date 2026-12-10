@@ -23,21 +23,43 @@ PYURL="$(python3 "$ROOT/packaging/pick_python.py" "$TRIPLE")"
 echo "$PYURL"
 curl -fsSL "$PYURL" | tar -xz -C "$RES"          # → $RES/python
 PY="$RES/python/bin/python3"
-"$PY" -m pip install --no-cache-dir --upgrade pip
-"$PY" -m pip install --no-cache-dir -r "$ROOT/packaging/requirements.txt"
-"$PY" -m pip install --no-cache-dir -r "$ROOT/packaging/requirements-optional.txt" || echo "(optional packages skipped)"
+HOSTARCH="$(uname -m)"
+if [ "$HOSTARCH" = "$ARCH" ]; then
+  "$PY" -m pip install --no-cache-dir --upgrade pip
+  "$PY" -m pip install --no-cache-dir -r "$ROOT/packaging/requirements.txt"
+  "$PY" -m pip install --no-cache-dir -r "$ROOT/packaging/requirements-optional.txt" || echo "(optional packages skipped)"
+else
+  # Building for the other kind of Mac: this Mac can't run that Python, so a local Python 3.12 fetches the
+  # ready-made packages for the target ($ARCH) straight into the bundled Python.
+  HOSTPY="${HOST_PYTHON:-python3.12}"
+  SITE="$(echo "$RES"/python/lib/python3.12/site-packages)"
+  PLAT=(--platform "macosx_11_0_$ARCH" --platform macosx_11_0_universal2 --platform macosx_10_9_universal2)
+  for v in 12 13 14 15; do PLAT+=(--platform "macosx_${v}_0_$ARCH"); done
+  "$HOSTPY" -m pip install --no-cache-dir --target "$SITE" --upgrade --only-binary=:all: --python-version 3.12 \
+    --implementation cp "${PLAT[@]}" -r "$ROOT/packaging/requirements.txt"
+  "$HOSTPY" -m pip install --no-cache-dir --target "$SITE" --upgrade --only-binary=:all: --python-version 3.12 \
+    --implementation cp "${PLAT[@]}" -r "$ROOT/packaging/requirements-optional.txt" || echo "(optional packages skipped)"
+fi
 
 echo "── Node.js"
-: "${NODE_DIR:?Set NODE_DIR to a Node.js folder (with bin/node)}"
 mkdir -p "$RES/runtime"
-cp -R "$NODE_DIR" "$RES/runtime/node"
-"$RES/runtime/node/bin/node" --version
+if [ "$HOSTARCH" = "$ARCH" ]; then
+  : "${NODE_DIR:?Set NODE_DIR to a Node.js folder (with bin/node)}"
+  cp -R "$NODE_DIR" "$RES/runtime/node"
+  "$RES/runtime/node/bin/node" --version
+else
+  NV="$(node --version)"; NA="$([ "$ARCH" = arm64 ] && echo arm64 || echo x64)"
+  curl -fsSL "https://nodejs.org/dist/$NV/node-$NV-darwin-$NA.tar.gz" | tar -xz -C "$RES/runtime"
+  mv "$RES/runtime/node-$NV-darwin-$NA" "$RES/runtime/node"
+  file "$RES/runtime/node/bin/node"
+fi
 
 echo "── The office"
 mkdir -p "$RES/app"
 rsync -a --exclude node_modules --exclude 'video-engine/out' --exclude data --exclude .venv --exclude dist --exclude .git \
   --exclude .github --exclude tests --exclude outputs --exclude '__pycache__' --exclude install.sh "$ROOT/" "$RES/app/"
-"$PY" -m compileall -q "$RES/app" >/dev/null || true
+if [ "$HOSTARCH" = "$ARCH" ]; then "$PY" -m compileall -q "$RES/app" >/dev/null || true; else "${HOST_PYTHON:-python3.12}" -m compileall -q "$RES/app" >/dev/null || true; fi
+file "$PY" "$(ls "$RES"/python/lib/python3.12/site-packages/numpy/_core/*.so 2>/dev/null | head -1)" || true
 
 cat > "$APPB/Contents/MacOS/$NAME" <<'SH'
 #!/bin/bash
