@@ -28,7 +28,6 @@ jobs:
 
   mac:
     name: Mac installer (${{ matrix.arch }})
-    needs: test
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -57,7 +56,6 @@ jobs:
 
   windows:
     name: Windows installer
-    needs: test
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
