@@ -39,6 +39,6 @@ if ($LASTEXITCODE -ge 8) { throw "copy failed" } else { $global:LASTEXITCODE = 0
 Write-Host "── Installer"
 $Iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $Iscc) { throw "Inno Setup 6 isn't installed (choco install innosetup)" }
-& $Iscc "/DVer=$Ver" "/DStage=$Stage" "$Root\packaging\windows\installer.iss"
+& $Iscc "/DAppVer=$Ver" "/DStage=$Stage" "$Root\packaging\windows\installer.iss"
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
 Get-ChildItem "$Out\*.exe" | ForEach-Object { Write-Host ("Built {0} ({1:N0} MB)" -f $_.Name, ($_.Length / 1MB)) }
