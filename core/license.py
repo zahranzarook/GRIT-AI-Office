@@ -1,26 +1,42 @@
 """Product keys: a free trial, then the office works with a GRIT product key.
 
-A key is a small record signed with GRIT's private key (Ed25519). The office checks it with the public key below,
-offline, so keys can be made anywhere that holds the private key (for example the payment system, later) and no
-server is needed to activate. The private key never ships with the app (packaging/keys/grit_keys.py makes keys).
+A key is a small record signed with GRIT's private key (Ed25519); the office checks the signature with the public key
+below. The private key never ships with the app (GRIT's payment server and packaging/keys/grit_keys.py make keys).
+
+One key = one computer. Activating asks GRIT's server (pay.grittech.io/licence/…) once: the first computer gets the
+key, another computer is refused until the key is released. The server answers with a signed activation for this
+computer that works offline for 30 days; the office renews it in the background every few days when it's online.
 
 Key contents (11 bytes, then the 64-byte signature), written in Crockford base32 as GRIT-XXXXX-XXXXX-…:
   version · edition · up to major version · issued (days since 2026-01-01) · expires (days, 0 = never) · key id
 """
+import base64
 import datetime
+import hashlib
+import json
+import os
+import platform
 import re
+import socket
 import struct
+import subprocess
+import sys
+import threading
 import time
+import urllib.error
+import urllib.request
 
 from core import ed25519
 
 PUBLIC_KEY_HEX = "32247c0383a679f443c32f7b6f775a90c5055c62c23dc73ec7cd04b6688427d2"  # GRIT's public key (the matching private key is kept by GRIT)
 PUBLIC_KEY = bytes.fromhex(PUBLIC_KEY_HEX) if re.fullmatch(r"[0-9a-f]{64}", PUBLIC_KEY_HEX) else b""
-TRIAL_DAYS = 14
+TRIAL_DAYS = 7
 EPOCH = datetime.date(2026, 1, 1)
 EDITIONS = {1: "Standard", 2: "Beta", 3: "Pro"}
 ALPHA = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # Crockford base32: no I, L, O or U
 FMT = ">BBBHH4s"  # version, edition, max major, issued, expires, key id
+API = "https://pay.grittech.io"
+RENEW_AFTER_DAYS = 3  # renew the offline activation when it's older than this
 
 
 def b32encode(data):
@@ -100,24 +116,160 @@ def trial_start():
     return start
 
 
+# ── this computer ──
+def _hardware_id():
+    try:
+        if sys.platform == "darwin":
+            out = subprocess.run(["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"], capture_output=True, text=True, timeout=5).stdout
+            m = re.search(r'"IOPlatformUUID" = "([^"]+)"', out)
+            if m:
+                return m.group(1)
+        elif os.name == "nt":
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography", 0,
+                                winreg.KEY_READ | getattr(winreg, "KEY_WOW64_64KEY", 0)) as k:
+                return winreg.QueryValueEx(k, "MachineGuid")[0]
+        else:
+            for p in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
+                if os.path.isfile(p):
+                    with open(p) as f:
+                        v = f.read().strip()
+                    if v:
+                        return v
+    except Exception:
+        pass
+    return ""
+
+
+_DEVICE = {}
+
+
+def device_id():
+    """A stable id for this computer (not readable back to the hardware). Copying the office to another computer
+    doesn't copy it."""
+    if "id" not in _DEVICE:
+        raw = _hardware_id()
+        if not raw:  # no hardware id: keep a random one for this user account
+            from core import db
+            raw = db.get_setting("_license.device_seed") or ""
+            if not raw:
+                raw = os.urandom(16).hex()
+                db.set_settings({"_license.device_seed": raw})
+        _DEVICE["id"] = hashlib.sha256(("grit-ai-office:" + raw).encode()).hexdigest()[:32]
+    return _DEVICE["id"]
+
+
+def device_name():
+    name = ""
+    if sys.platform == "darwin":
+        try:
+            name = subprocess.run(["scutil", "--get", "ComputerName"], capture_output=True, text=True, timeout=3).stdout.strip()
+        except Exception:
+            pass
+    name = name or os.environ.get("COMPUTERNAME") or socket.gethostname()
+    os_name = {"darwin": "macOS", "win32": "Windows"}.get(sys.platform, platform.system())
+    return name[:80], ("%s %s" % (os_name, platform.mac_ver()[0] if sys.platform == "darwin" else platform.release())).strip()[:60]
+
+
+# ── talking to GRIT's server ──
+class Offline(Exception):
+    pass
+
+
+def _api_base():
+    try:
+        from core import maintain
+        return os.environ.get("AI_OFFICE_LICENCE_API") or maintain._vfile().get("licence_api") or API
+    except Exception:
+        return API
+
+
+def _post(path, body):
+    """POST to the licence server. Returns (status, json). Raises Offline when the server can't be reached."""
+    data = json.dumps(body).encode()
+    req = urllib.request.Request(_api_base().rstrip("/") + path, data=data, method="POST",
+                                 headers={"Content-Type": "application/json", "User-Agent": "GRIT-AI-Office"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return r.status, json.loads(r.read(100_000).decode() or "{}")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read(100_000).decode() or "{}")
+        except Exception:
+            return e.code, {"error": "GRIT's server answered with an error (%d)." % e.code}
+    except Exception as e:
+        raise Offline(str(e))
+
+
+def _app_version():
+    try:
+        from core import maintain
+        return maintain.version()
+    except Exception:
+        return ""
+
+
+def _body(key):
+    name, os_name = device_name()
+    return {"key": key, "device": {"id": device_id(), "name": name, "os": os_name}, "app": _app_version()}
+
+
+def read_activation(token, key_id, public=None):
+    """The server's signed activation, if it's GRIT's, for this key and this computer. Else None."""
+    try:
+        b64 = lambda t: base64.urlsafe_b64decode(t + "=" * (-len(t) % 4))
+        body, sig = token.split(".")
+        raw = b64(body)
+        if not ed25519.verify(public or PUBLIC_KEY, raw, b64(sig)):
+            return None
+        a = json.loads(raw.decode())
+        if a.get("k") != key_id or a.get("d") != device_id():
+            return None
+        return a
+    except Exception:
+        return None
+
+
+def _until(a):
+    try:
+        return datetime.datetime.strptime(a["u"][:19], "%Y-%m-%dT%H:%M:%S")
+    except Exception:
+        return datetime.datetime.min
+
+
+def _issued(a):
+    try:
+        return datetime.datetime.strptime(a["i"][:19], "%Y-%m-%dT%H:%M:%S")
+    except Exception:
+        return datetime.datetime.min
+
+
 def status():
-    """state: active, trial, expired (trial over) or key_expired / wrong_version (a key that no longer covers this)."""
+    """state: active, trial, expired (trial over, no key), key_expired / wrong_version / not_active (a key that
+    doesn't cover this computer right now), needs_check (activation older than 30 days: go online)."""
     from core import db
     today = datetime.date.today()
     key = db.get_setting("_license.key") or ""
     info = {"state": "trial", "trial_days": TRIAL_DAYS, "name": db.get_setting("_license.name") or "",
-            "email": db.get_setting("_license.email") or ""}
+            "email": db.get_setting("_license.email") or "", "device": device_name()[0]}
     if key:
         try:
             k = parse_key(key)
             info.update(k, key_hint=key[:10] + "…" + key[-5:])
+            act = read_activation(db.get_setting("_license.activation") or "", k["key_id"])
             if k["expires"] and today > datetime.date.fromisoformat(k["expires"]):
                 info.update(state="key_expired", message="Your %s key ended on %s." % (k["edition"], k["expires"]))
             elif _major() > k["max_major"]:
                 info.update(state="wrong_version",
                             message="Your key covers versions up to %d.x. This is version %d." % (k["max_major"], _major()))
+            elif not act:
+                info.update(state="not_active", message=db.get_setting("_license.problem") or
+                            "Your product key isn't active on this computer yet. Connect to the internet and press Check my key.")
+            elif _until(act) < datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None):
+                info.update(state="needs_check", message="It's been a while since GRIT AI Office checked your key. Connect to the internet and press Check my key.")
             else:
                 info["state"] = "active"
+                info["checked"] = act.get("i", "")[:10]
                 if k["expires"]:
                     info["days_left"] = (datetime.date.fromisoformat(k["expires"]) - today).days
                 return info
@@ -127,7 +279,7 @@ def status():
     left = TRIAL_DAYS - (today - start).days
     info["days_left"] = max(0, left)
     if left > 0:
-        info["state"] = "trial"  # no key yet, or a key that no longer covers this: the free trial still runs
+        info["state"] = "trial"  # no key yet, or a key that doesn't cover this computer now: the free trial still runs
     elif info["state"] == "trial":
         info["state"] = "expired"
     return info
@@ -137,23 +289,107 @@ def can_work():
     return status()["state"] in ("active", "trial")
 
 
+def developer_allowed():
+    """Developer mode (the owner's own AI agent can change the code) needs a paid Standard or Pro key."""
+    s = status()
+    return s["state"] == "active" and s.get("edition") in ("Standard", "Pro")
+
+
 def blocked_message():
     s = status()
-    return s.get("message") or "Your free trial has ended. Add your product key in Settings › Product key to keep working."
+    return s.get("message") or "Your free trial has ended. Add your product key to keep using GRIT AI Office."
+
+
+def _store_answer(key, r):
+    from core import db
+    db.set_settings({"_license.activation": r.get("activation", ""), "_license.problem": "",
+                     "_license.checked": time.strftime("%Y-%m-%d %H:%M")})
+    if r.get("name") and not db.get_setting("_license.name"):
+        db.set_settings({"_license.name": r["name"][:80]})
+    if r.get("email") and not db.get_setting("_license.email"):
+        db.set_settings({"_license.email": r["email"][:120]})
 
 
 def activate(key, name="", email=""):
+    """Check the key, then claim it for this computer on GRIT's server."""
     from core import db
     k = parse_key(key)  # raises ValueError with the reason
+    try:
+        code, r = _post("/licence/activate", _body(key.strip()))
+    except Offline:
+        raise ValueError("Couldn't reach GRIT to activate your key. Check your internet connection and try again.")
+    if code != 200 or not r.get("activation"):
+        raise ValueError(r.get("error") or "GRIT's server couldn't activate this key. Please try again.")
+    if not read_activation(r["activation"], k["key_id"]):
+        raise ValueError("GRIT's server answered, but the activation didn't check out. Please try again.")
     db.set_settings({"_license.key": key.strip(), "_license.name": (name or "").strip()[:80],
                      "_license.email": (email or "").strip()[:120], "_license.activated": time.strftime("%Y-%m-%d %H:%M")})
+    _store_answer(key, r)
     db.audit("owner", "license.activate", k["key_id"], k["edition"])
     trial_start()
     return status()
 
 
-def deactivate():
+def refresh(force=False):
+    """Renew this computer's activation (quietly, in the background). Returns status()."""
     from core import db
-    db.set_settings({"_license.key": "", "_license.activated": ""})
-    db.audit("owner", "license.remove")
+    key = db.get_setting("_license.key") or ""
+    if not key:
+        return status()
+    try:
+        k = parse_key(key)
+    except ValueError:
+        return status()
+    act = read_activation(db.get_setting("_license.activation") or "", k["key_id"])
+    if act and not force and (datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) - _issued(act)).days < RENEW_AFTER_DAYS:
+        return status()
+    try:
+        code, r = _post("/licence/check", _body(key))
+    except Offline:
+        return status()  # offline: the activation keeps working until its date
+    if code == 200 and r.get("activation") and read_activation(r["activation"], k["key_id"]):
+        _store_answer(key, r)
+    elif r.get("code") in ("revoked", "moved", "expired", "invalid", "in_use"):
+        db.set_settings({"_license.activation": "", "_license.problem": r.get("error", "")[:300]})
+        db.audit("system", "license.check", k["key_id"], r.get("code", ""))
     return status()
+
+
+def release():
+    """Free the key on GRIT's server so it can be activated on another computer, then remove it here."""
+    from core import db
+    key = db.get_setting("_license.key") or ""
+    if key:
+        try:
+            code, r = _post("/licence/release", _body(key))
+        except Offline:
+            raise ValueError("Connect to the internet to release this computer, so your key can move.")
+        if code != 200:
+            raise ValueError(r.get("error") or "GRIT's server couldn't release the key. Please try again.")
+    db.set_settings({"_license.key": "", "_license.activation": "", "_license.problem": "", "_license.activated": ""})
+    db.audit("owner", "license.release")
+    return status()
+
+
+def deactivate():
+    return release()
+
+
+_BG = {"started": False}
+
+
+def start_background():
+    """Renew the activation now and then while the office is open (it's a no-op without a key)."""
+    if _BG["started"]:
+        return
+    _BG["started"] = True
+
+    def loop():
+        time.sleep(20)
+        while True:
+            try:
+                refresh()
+            except Exception:
+                pass
+            time.sleep(6 * 3600)
+    threading.Thread(target=loop, daemon=True, name="licence").start()

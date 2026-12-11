@@ -31,7 +31,7 @@ inside the office (the owner's office name and logo, not GRIT's).
 | core/llm.py | chat with the local model |
 | core/agent.py | chat routing, jobs, team chains, meetings, schedules |
 | core/hire.py | New hire designer + step-by-step tool agent |
-| core/license.py + core/ed25519.py | product keys (14-day trial, signed keys checked offline); keys are made with packaging/keys/grit_keys.py and GRIT's private signing key, which is never in this repo |
+| core/license.py + core/ed25519.py | product keys: 7-day trial then locked; signed keys activated once online at pay.grittech.io/licence/* (one key, one computer; 30-day offline activation); developer mode needs a Standard/Pro key. Keys are made by the website's payment server or packaging/keys/grit_keys.py with GRIT's private signing key, which is never in this repo |
 | core/maintain.py + ui/maintain.js | Standard/Custom mode, restore points, update check, Report a problem |
 | packaging/ | installers (Mac .app/.dmg, Windows setup), launcher, version.json (version, update address, support email) |
 | ui/app.js | the whole UI; `openEngine()` = This computer & AI models panel |

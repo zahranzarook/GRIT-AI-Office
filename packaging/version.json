@@ -1,3 +1,5 @@
-{"version": "0.9.2",
+{"version": "0.9.3",
  "update_url": "https://github.com/zahranzarook/grit-ai-office-releases/releases/latest/download/latest.json",
- "support_email": "hello@grittech.io"}
+ "support_email": "hello@grittech.io",
+ "buy_url": "https://grittech.io/products/grit-ai-office/#buy",
+ "licence_api": "https://pay.grittech.io"}

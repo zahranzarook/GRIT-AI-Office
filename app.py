@@ -32,7 +32,10 @@ def has_module(name):
         return False
 
 
-WORK_ROUTES = {"/api/chat", "/api/bots/run", "/api/departments/run", "/api/meeting", "/api/polish", "/api/hire/design"}
+# When the trial has ended without a product key the office is locked: only these still work
+LOCKED_OK = {"/api/license/activate", "/api/license/remove", "/api/license/release", "/api/license/check", "/api/quit",
+             "/api/maintain/report", "/api/maintain/update",
+             "/api/maintain/restart"}
 
 
 def public_state():
@@ -207,7 +210,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": str(e)}, 400)
 
     def route_post(self, path, data):
-        if path in WORK_ROUTES:  # product key: the trial has ended and there's no key yet
+        if path not in LOCKED_OK:  # product key: the trial has ended and there's no key yet
             from core import license
             if not license.can_work():
                 return self.send_json({"error": license.blocked_message(), "license": True}, 402)
@@ -217,9 +220,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(license.activate(data.get("key", ""), data.get("name", ""), data.get("email", "")))
             except ValueError as e:
                 return self.send_json({"error": str(e)}, 400)
-        if path == "/api/license/remove":
+        if path in ("/api/license/remove", "/api/license/release"):
             from core import license
-            return self.send_json(license.deactivate())
+            try:
+                return self.send_json(license.release())
+            except ValueError as e:
+                return self.send_json({"error": str(e)}, 400)
+        if path == "/api/license/check":  # "Check my key": renew this computer's activation now
+            from core import license
+            return self.send_json(license.refresh(force=True))
         if path == "/api/chat":
             text = (data.get("text") or "").strip()
             if not text:
@@ -378,6 +387,10 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/api/maintain/"):  # Settings › Developer and updates: all owner-pressed buttons
             from core import maintain
             act = path.rsplit("/", 1)[1]
+            if act in ("custom", "agent", "snapshot", "restore"):  # Developer mode needs a paid product key
+                from core import license
+                if not license.developer_allowed():
+                    return self.send_json({"error": "Developer mode comes with a GRIT AI Office product key.", "developer": True}, 402)
             if act == "custom":
                 return self.send_json(maintain.go_custom())
             if act == "standard":
@@ -583,6 +596,8 @@ def main():
     agent.start_scheduler()
     from core import maintain
     maintain.started()
+    from core import license
+    license.start_background()  # renews this computer's product key activation now and then
     maintain.log("Office started · version %s · %s mode" % (maintain.version(), "custom" if maintain.running_custom() else "standard"))
     threading.Thread(target=maintain.check_updates, daemon=True).start()  # reads one small file: is there a newer version?
     WINDOW["url"] = url

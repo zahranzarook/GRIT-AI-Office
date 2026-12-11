@@ -363,6 +363,14 @@ def download_link(latest):
     return d.get(key) or (latest or {}).get("page") or ""
 
 
+def _developer_allowed():
+    try:
+        from core import license
+        return license.developer_allowed()
+    except Exception:
+        return False
+
+
 def status():
     m = mode_info()
     latest = UPDATE.get("latest")
@@ -375,6 +383,8 @@ def status():
                                         "notes": (latest or {}).get("notes", ""), "link": download_link(latest) if newer else "",
                                         "error": UPDATE.get("error", ""), "checked": bool(UPDATE.get("checked"))},
         "support_email": _vfile().get("support_email") or "",
+        "buy_url": _vfile().get("buy_url") or "https://grittech.io",
+        "developer_allowed": _developer_allowed(),
     }
 
 

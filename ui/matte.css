@@ -194,3 +194,23 @@ html[data-mode] .logo,.su-brand .logo{background:none!important;border:0!importa
 .ab-small{font-size:11px;line-height:1.55;color:var(--mt-ink-soft,#9aa09a);margin:12px 0 0}
 .ab-app span{display:block}.ab-app a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 a.pill-btn{text-decoration:none}
+
+/* locked after the free trial */
+#lock{position:fixed;inset:0;z-index:400;background:var(--page,#1b1c22);display:grid;place-items:center;padding:24px;overflow:auto}
+.lk-card{width:min(460px,100%);display:flex;flex-direction:column;gap:10px;padding:26px;border-radius:18px;background:var(--mt-bg,#1e1f26);box-shadow:0 0 0 1px var(--mt-edge,rgba(255,255,255,.08))}
+.lk-logo{width:48px;height:48px;border-radius:12px}
+.lk-card h2{margin:4px 0 0;font-size:20px;font-weight:600}
+.lk-lead{margin:0 0 6px;font-size:13px;line-height:1.55;color:var(--mt-ink-soft,#9aa09a)}
+.lk-buy{justify-content:center;min-height:38px;font-size:13px}
+.lk-or{display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--mt-ink-soft,#9aa09a);margin:6px 0 0}
+.lk-or::before,.lk-or::after{content:"";flex:1;height:1px;background:var(--mt-edge,rgba(255,255,255,.08))}
+.lk-card textarea{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.lk-card .field{margin:0}
+.lk-small{font-size:11.5px;color:var(--mt-ink-soft,#9aa09a);margin:4px 0 0}.lk-small a{color:inherit}
+
+/* Developer mode, before it's unlocked */
+.dv-unlock{gap:8px;padding:16px}
+.dv-tag{align-self:flex-start;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mt-accent,#83a94b);border:1px solid var(--mt-edge,rgba(255,255,255,.1));border-radius:20px;padding:3px 9px}
+.dv-title{font-size:17px!important;font-weight:600}
+.dv-copy{font-size:12.5px;line-height:1.6;color:var(--mt-ink,#e9ece7)}
+.dv-list{margin:2px 0 2px;padding-left:18px;font-size:12.5px;line-height:1.7;color:var(--mt-ink-soft,#9aa09a)}
