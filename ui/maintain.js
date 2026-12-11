@@ -254,7 +254,8 @@
     try { await get(false); } catch (e) { return; }
     let text = "", go = null, cls = "";
     const L = await api("/api/license").catch(() => null);
-    if (L && L.state !== "active" && L.state !== "trial") { text = "Your free trial has ended. Add your product key to keep working."; go = openLicense; cls = "lic"; }
+    if (L && L.state === "no_key") { text = "Add your free trial key to start your 7-day trial."; go = openLicense; cls = "lic"; }
+    else if (L && L.state !== "active" && L.state !== "trial") { text = "Your free trial has ended. Add your product key to keep working."; go = openLicense; cls = "lic"; }
     else if (L && L.state === "trial" && L.days_left <= 3) { text = "Free trial: " + L.days_left + " day" + (L.days_left === 1 ? "" : "s") + " left."; go = openLicense; cls = "lic"; }
     else if (M.mode === "custom" && M.failed && !M.running_custom) { text = "Your custom copy didn't start, so the official version is open."; go = openDeveloper; }
     else if (M.update.available && M.mode !== "custom") { text = "Version " + M.update.version + " is available."; go = () => openUpdates(false); }
