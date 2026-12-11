@@ -123,7 +123,8 @@
 
   /* ── Product key ── */
   const licLine = (L) => !L ? "" : L.state === "active" ? `Licensed${L.name ? " to " + esc(L.name) : ""} · ${esc(L.edition)}${L.expires ? " until " + esc(L.expires) : ""}`
-    : L.state === "trial" ? `Free trial · ${L.days_left} day${L.days_left === 1 ? "" : "s"} left` : L.state === "needs_check" || L.state === "not_active" ? "Product key needs a check" : "Trial ended · add your product key";
+    : L.state === "trial" ? `Free trial · ${L.days_left} day${L.days_left === 1 ? "" : "s"} left` : L.state === "no_key" ? "Add your free trial key" : L.state === "needs_check" || L.state === "not_active" ? "Product key needs a check" : "Trial ended · add your product key";
+  const FIND = "https://grittech.io/account/?tab=downloads";
   async function openLicense() {
     let L = null;
     if (!M) await get(false).catch(() => {});
@@ -137,13 +138,13 @@
           ${L.email ? `<span class="hint">${esc(L.email)}</span>` : ""}
           <span class="hint">One key works on one computer. Moving to a new computer? Release this one first, then activate the key there.</span>
           <div class="sheet-actions"><button class="pill-btn" id="lcRemove">Release this computer</button></div></div>`
-        : `<div class="mt-card"><b>${L.state === "trial" ? "Enjoy the free trial" : "Your free trial has ended"}</b>
-          <span class="hint">${L.state === "trial" ? `Everything works for ${L.trial_days} days. Add your product key any time to keep going after that.` : "Add your product key to keep your team working. Your agents, files and settings are all still here."}</span></div>
+        : `<div class="mt-card"><b>${L.state === "trial" ? "Enjoy the free trial" : L.state === "no_key" ? "Start your free trial" : "Your free trial has ended"}</b>
+          <span class="hint">${L.state === "trial" ? `Everything works until ${esc(L.trial_ends || "the trial ends")}. Add your product key any time to keep going after that.` : L.state === "no_key" ? "Paste the free trial key from your GRIT account to use everything for 7 days." : "Add your product key to keep your team working. Your agents, files and settings are all still here."}</span></div>
         <div class="field"><label>Product key</label><textarea id="lcKey" rows="3" placeholder="GRIT-XXXXX-XXXXX-…" spellcheck="false" style="font-family:ui-monospace,Menlo,monospace;font-size:12px"></textarea></div>
         <div class="two"><div class="field"><label>Your name (optional)</label><input id="lcName" value="${esc(L.name || "")}"></div>
           <div class="field"><label>Email (optional)</label><input id="lcMail" type="email" value="${esc(L.email || "")}"></div></div>
-        <span class="hint">Your key is in your purchase email and in My Account › My Tools at grittech.io. Paste the whole key, from GRIT- to the end. Activating needs the internet for a moment: GRIT checks the key is used on one computer only.</span>
-        <div class="sheet-actions"><a class="pill-btn" href="${esc((M && M.buy_url) || "https://grittech.io")}" target="_blank" rel="noopener">Buy a product key</a><button class="pill-btn accent" id="lcGo">Activate</button></div>`}`);
+        <span class="hint">Your keys are in your GRIT account at grittech.io (My Downloads for the free trial key, My Tools for a product key) and in your email. Paste the whole key, from GRIT- to the end. Activating needs the internet for a moment: GRIT checks the key is used on one computer only.</span>
+        <div class="sheet-actions"><a class="pill-btn" href="${esc(L.find_url || FIND)}" target="_blank" rel="noopener">Find my key</a><a class="pill-btn" href="${esc((M && M.buy_url) || "https://grittech.io")}" target="_blank" rel="noopener">Buy a product key</a><button class="pill-btn accent" id="lcGo">Activate</button></div>`}`);
     if ($("#lcGo")) $("#lcGo").onclick = async () => {
       const b = $("#lcGo"); b.disabled = true; b.textContent = "Activating…";
       try { await api("/api/license/activate", { key: $("#lcKey").value, name: $("#lcName").value, email: $("#lcMail").value }); toast("Activated. Thank you!"); document.querySelector(".mt-bar.lic")?.remove(); openLicense(); }
@@ -171,6 +172,30 @@
     if (!M) await get(false).catch(() => {});
     const d = document.createElement("div");
     d.id = "lock";
+    if (L.state === "no_key" || (L.state === "not_active" && L.edition === "Trial")) {  // first launch: the free trial key
+      d.innerHTML = `<div class="lk-card"><img src="/ui/logo-g.png" alt="" class="lk-logo">
+        <h2>Start your 7-day free trial</h2>
+        <p class="lk-lead">Paste the free trial key from your GRIT account. Activating needs the internet once; after that everything runs on this computer.</p>
+        <div class="field"><textarea id="lkKey" rows="3" placeholder="GRIT-XXXXX-XXXXX-…" spellcheck="false"></textarea></div>
+        <button class="pill-btn accent lk-buy" id="lkGo">Start my free trial</button>
+        <div class="lk-row"><a class="pill-btn" href="${esc(L.find_url || FIND)}" target="_blank" rel="noopener">Find my key</a>
+          <a class="pill-btn" href="${esc(L.trial_url || "https://grittech.io/products/grit-ai-office/#trial")}" target="_blank" rel="noopener">Get a free trial key</a></div>
+        <div class="lk-or"><span>Already bought it?</span></div>
+        <p class="lk-small" style="margin-top:0">Paste your product key above instead. <a href="${esc((M && M.buy_url) || "https://grittech.io")}" target="_blank" rel="noopener">Buy a product key</a></p>
+        <p class="lk-small">One free trial per computer. GRIT only sees an anonymous code for this computer, never your files. Need help? <a href="mailto:${esc((M && M.support_email) || "hello@grittech.io")}">${esc((M && M.support_email) || "hello@grittech.io")}</a> · <a href="#" id="lkQuit">Quit</a></p></div>`;
+      document.body.appendChild(d);
+      d.querySelector("#lkGo").onclick = async (ev) => {
+        const b = ev.currentTarget; b.disabled = true; b.textContent = "Activating…";
+        try {
+          const r = await api("/api/license/activate", { key: d.querySelector("#lkKey").value, name: "", email: "" });
+          d.remove(); document.querySelector(".mt-bar.lic")?.remove();
+          toast(r.state === "trial" ? `Your free trial has started: ${r.days_left} days.` : "Activated. Thank you!");
+          if (r.state !== "trial" && r.state !== "active") lockCheck();
+        } catch (e) { toast(e.message.slice(0, 160)); b.disabled = false; b.textContent = "Start my free trial"; }
+      };
+      d.querySelector("#lkQuit").onclick = (e) => { e.preventDefault(); api("/api/quit", {}).catch(() => {}); };
+      return;
+    }
     d.innerHTML = `<div class="lk-card"><img src="/ui/logo-g.png" alt="" class="lk-logo">
       <h2>${L.state === "expired" ? "Your 7-day free trial has ended" : L.state === "needs_check" || L.state === "not_active" ? "Let's check your product key" : esc(L.message || "Your product key no longer covers this version")}</h2>
       ${(L.state === "needs_check" || L.state === "not_active") ? `<p class="lk-lead">${esc(L.message || "")}</p><button class="pill-btn accent lk-buy" id="lkCheck">Check my key</button><div class="lk-or"><span>or</span></div>` : ""}
@@ -181,7 +206,7 @@
       <div class="two"><div class="field"><input id="lkName" placeholder="Your name (optional)" value="${esc(L.name || "")}"></div>
         <div class="field"><input id="lkMail" type="email" placeholder="Email (optional)" value="${esc(L.email || "")}"></div></div>
       <button class="pill-btn accent" id="lkGo">Activate</button>
-      <p class="lk-small">Your key is in your purchase email. Need help? <a href="mailto:${esc((M && M.support_email) || "hello@grittech.io")}">${esc((M && M.support_email) || "hello@grittech.io")}</a> · <a href="#" id="lkQuit">Quit</a></p></div>`;
+      <p class="lk-small">Your key is in your purchase email and your GRIT account. <a href="${esc(L.find_url || FIND)}" target="_blank" rel="noopener">Find my key</a> · Need help? <a href="mailto:${esc((M && M.support_email) || "hello@grittech.io")}">${esc((M && M.support_email) || "hello@grittech.io")}</a> · <a href="#" id="lkQuit">Quit</a></p></div>`;
     document.body.appendChild(d);
     d.querySelector("#lkGo").onclick = async () => {
       try {
@@ -200,7 +225,7 @@
   const plainApi = window.api;
   window.api = async (...args) => {
     try { return await plainApi(...args); }
-    catch (e) { if (/trial has ended|key ended|key covers versions|isn't active on this computer|checked your key|switched off/.test(e.message || "")) lockCheck(); throw e; }
+    catch (e) { if (/trial has ended|key ended|key covers versions|isn't active on this computer|checked your key|switched off|free trial key/.test(e.message || "")) lockCheck(); throw e; }
   };
 
   /* ── About ── */

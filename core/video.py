@@ -1850,6 +1850,8 @@ def youtube_extras(folder, final, chapters, tj, step):
 
 
 def make_episode(folder="", step=None, style=None, brand=None, own=False, request=""):
+    from core import license
+    license.guard("video")
     step = step or (lambda s: None)
     if folder and not os.path.isabs(folder):
         found = [r for r in reel_folders() if r.rstrip("/").endswith(folder.strip("/")) or folder.lower() in os.path.basename(r).lower()]

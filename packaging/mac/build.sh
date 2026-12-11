@@ -58,6 +58,13 @@ echo "── The office"
 mkdir -p "$RES/app"
 rsync -a --exclude node_modules --exclude 'video-engine/out' --exclude data --exclude .venv --exclude dist --exclude .git \
   --exclude .github --exclude tests --exclude outputs --exclude '__pycache__' --exclude install.sh "$ROOT/" "$RES/app/"
+echo "── Compile the product-key code (machine code, not editable text)"
+HOSTPY="${HOST_PYTHON:-python3.12}"
+"$HOSTPY" -m pip install --quiet --no-cache-dir cython setuptools
+"$HOSTPY" "$ROOT/packaging/compile_lock.py" "$RES/app" mac "$ARCH" "$(echo "$RES"/python/include/python3.12)"
+if [ "$HOSTARCH" = "$ARCH" ]; then
+  "$PY" -c "import sys; sys.path.insert(0, '$RES/app'); from core import license; assert license.__file__.endswith('.so'), license.__file__; license.parse_key; print('compiled lock loads:', license.__file__)"
+fi
 if [ "$HOSTARCH" = "$ARCH" ]; then "$PY" -m compileall -q "$RES/app" >/dev/null || true; else "${HOST_PYTHON:-python3.12}" -m compileall -q "$RES/app" >/dev/null || true; fi
 file "$PY" "$(ls "$RES"/python/lib/python3.12/site-packages/numpy/_core/*.so 2>/dev/null | head -1)" || true
 
