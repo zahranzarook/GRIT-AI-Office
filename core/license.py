@@ -107,13 +107,61 @@ def _major():
     return int(m.group(1)) if m else 0
 
 
+_TRIAL_VAULT = ("trial", "GRIT AI Office trial")  # a copy outside the data folder: deleting it doesn't restart the trial
+
+
+def _vault(value=None):
+    """Read (or write) the trial's start date in the computer's password store; '' when there is none."""
+    try:
+        from core import tools
+        if not tools.has_vault():
+            return ""
+        if value:
+            tools.keychain_set(_TRIAL_VAULT[0], value, _TRIAL_VAULT[1])
+            return value
+        return tools.keychain_get(_TRIAL_VAULT[0], _TRIAL_VAULT[1]) or ""
+    except Exception:
+        return ""
+
+
+def _valid(d):
+    try:
+        datetime.date.fromisoformat(d)
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
 def trial_start():
+    """The day the free trial began: the earliest of this office's record and the computer's own copy."""
     from core import db
     start = db.get_setting("_license.trial_start")
-    if not start:
-        start = datetime.date.today().isoformat()
-        db.set_settings({"_license.trial_start": start})
-    return start
+    if not _valid(start):
+        start = ""
+    if "vault" not in _trial_cache:
+        _trial_cache["vault"] = _vault()
+    kept = _trial_cache["vault"] if _valid(_trial_cache["vault"]) else ""
+    first = min([d for d in (start, kept) if d] or [datetime.date.today().isoformat()])
+    if first != start:
+        db.set_settings({"_license.trial_start": first})
+    if first != kept:
+        _trial_cache["vault"] = _vault(first) or first
+    return first
+
+
+_trial_cache = {}
+
+
+def _today():
+    """Today, never earlier than the latest day the office has seen (turning the clock back doesn't add trial days)."""
+    from core import db
+    today = datetime.date.today()
+    seen = db.get_setting("_license.last_seen") or ""
+    if _valid(seen) and datetime.date.fromisoformat(seen) > today:
+        return datetime.date.fromisoformat(seen)
+    if seen != today.isoformat():
+        db.set_settings({"_license.last_seen": today.isoformat()})
+    return today
 
 
 # ── this computer ──
@@ -248,7 +296,7 @@ def status():
     """state: active, trial, expired (trial over, no key), key_expired / wrong_version / not_active (a key that
     doesn't cover this computer right now), needs_check (activation older than 30 days: go online)."""
     from core import db
-    today = datetime.date.today()
+    today = _today()
     key = db.get_setting("_license.key") or ""
     info = {"state": "trial", "trial_days": TRIAL_DAYS, "name": db.get_setting("_license.name") or "",
             "email": db.get_setting("_license.email") or "", "device": device_name()[0]}

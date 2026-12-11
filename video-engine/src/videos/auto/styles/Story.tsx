@@ -6,7 +6,7 @@
 //   chat    Text Message Story   the script plays out as a phone text chat with typing dots
 // The app's planner (core/story.py) writes one scene per spoken line: head, icon (+ svg), act, mood, num, who.
 import React from 'react';
-import { AbsoluteFill, continueRender, delayRender, interpolate, spring, staticFile, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, continueRender, delayRender, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { BRAND, BRAND_UP } from './brand';
 
 export type StoryLook = 'stick' | 'clay' | 'board' | 'kinetic' | 'chat';
@@ -27,6 +27,7 @@ if (typeof document !== 'undefined') {
     .finally(() => fontHandle !== null && continueRender(fontHandle));
 }
 
+const Banded = React.createContext(false);  // true when shown in bands on a wide/square frame (the frame paints the page)
 const CL = { extrapolateLeft: 'clamp' as const, extrapolateRight: 'clamp' as const };
 const HAND = 'Caveat, "Patrick Hand", "Comic Sans MS", cursive';
 const PEN = '"Patrick Hand", Caveat, "Comic Sans MS", cursive';
@@ -167,10 +168,11 @@ const StickLook: React.FC<P> = ({ lines, words, accent }) => {
   const side = L.i % 2 === 0 ? 1 : -1;  // figure and icon swap sides each line, like flipping a page
   const pin = enter(t);
   const draw = interpolate(t, [2, 22], [0, 1], CL);
-  return <AbsoluteFill style={{ background: '#FBF7EE' }}>
+  const banded = React.useContext(Banded);
+  return <AbsoluteFill style={{ background: banded ? 'transparent' : '#FBF7EE' }}>
     <svg width={1080} height={1920} style={{ position: 'absolute' }}>
-      {Array.from({ length: 34 }).map((_, i) => <path key={i} d={`M0 ${150 + i * 54} H1080`} stroke="#DCE6F2" strokeWidth={2} />)}
-      <path d="M120 0 V1920" stroke="#F2B8B0" strokeWidth={3} />
+      {banded ? null : Array.from({ length: 34 }).map((_, i) => <path key={i} d={`M0 ${150 + i * 54} H1080`} stroke="#DCE6F2" strokeWidth={2} />)}
+      {banded ? null : <path d="M120 0 V1920" stroke="#F2B8B0" strokeWidth={3} />}
       <path d={`M140 1330 Q540 ${1318 + Math.sin(hash(L.head)) * 10} 960 1332`} stroke="#2B2B2B" strokeWidth={6} fill="none" strokeLinecap="round" />
       <Figure act={L.act} mood={L.mood} t={t} talking={speaking(L, f)} mode="stick" ink="#232323" x={540 - side * 210} y={1150} scale={1.25} />
     </svg>
@@ -216,7 +218,8 @@ const ClayLook: React.FC<P> = ({ lines, words }) => {
   const [a, b] = PASTEL[L.mood] || PASTEL.happy;
   const col = CLAYC[L.i % CLAYC.length];
   const pin = enter(t, 10);
-  return <AbsoluteFill style={{ background: `linear-gradient(170deg, ${a}, ${b})` }}>
+  const banded = React.useContext(Banded);
+  return <AbsoluteFill style={{ background: banded ? 'transparent' : `linear-gradient(170deg, ${a}, ${b})` }}>
     {[0, 1, 2, 3, 4].map((j) => { const r = 40 + (j * 37) % 70, x = (j * 251 + 90) % 980, y = 300 + (j * 389) % 1100, c = CLAYC[(j + L.i) % CLAYC.length];
       return <div key={j} style={{ position: 'absolute', left: x, top: y + Math.sin((f + j * 40) * 0.04) * 22, width: r, height: r, borderRadius: '50%',
         background: `radial-gradient(circle at 32% 28%, ${shade(c, 1.3)}, ${c} 60%, ${shade(c, 0.7)})`, boxShadow: '0 14px 22px rgba(70,40,60,0.18)', opacity: 0.85 }} />; })}
@@ -265,8 +268,9 @@ const BoardLook: React.FC<P> = ({ lines, words, accent }) => {
       {hand ? <Marker x={hand.x} y={hand.y} t={tt} /> : null}
     </>;
   };
-  return <AbsoluteFill style={{ background: 'linear-gradient(180deg, #F7F8FA, #ECEFF3)' }}>
-    <div style={{ position: 'absolute', inset: 34, borderRadius: 18, border: '14px solid #C7CCD4', boxShadow: 'inset 0 0 60px rgba(0,0,0,0.05)' }} />
+  const banded = React.useContext(Banded);
+  return <AbsoluteFill style={{ background: banded ? 'transparent' : 'linear-gradient(180deg, #F7F8FA, #ECEFF3)' }}>
+    {banded ? null : <div style={{ position: 'absolute', inset: 34, borderRadius: 18, border: '14px solid #C7CCD4', boxShadow: 'inset 0 0 60px rgba(0,0,0,0.05)' }} />}
     {prev ? <Panel Ln={prev} y={300} tt={999} live={false} /> : null}
     <Panel Ln={L} y={top ? 300 : 900} tt={t} live />
     {wipe > 0 && lines[k - 1] ? <div style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, clipPath: `inset(0 0 0 ${(1 - wipe) * 100}%)` }}>
@@ -293,19 +297,21 @@ const KineticLook: React.FC<P> = ({ lines, words, accent }) => {
   const ws = lineWords(words, lines, k);
   const heads = new Set(L.head.toLowerCase().split(/\W+/).filter((x) => x.length > 2));
   // rows of ~12 characters; the size fits the widest row
+  const { width: VW, height: VH } = useVideoConfig();
+  const wide = VW / VH > 1.2, per = VW / VH > 1.2 ? 20 : VW / VH > 0.9 ? 14 : 12;
   const rows: Word[][] = []; let cur: Word[] = [], n = 0;
-  ws.forEach((w) => { if (cur.length && n + w.w.length > 12) { rows.push(cur); cur = []; n = 0; } cur.push(w); n += w.w.length + 1; });
+  ws.forEach((w) => { if (cur.length && n + w.w.length > per) { rows.push(cur); cur = []; n = 0; } cur.push(w); n += w.w.length + 1; });
   if (cur.length) rows.push(cur);
   const shown = rows.slice(Math.max(0, rows.findIndex((r) => r[r.length - 1].f >= f - 0) - 3 < 0 ? 0 : rows.findIndex((r) => r[r.length - 1].f >= f) - 3));
   const maxLen = Math.max(4, ...shown.map((r) => r.map((w) => w.w).join(' ').length));
-  const size = Math.min(230, 940 / (maxLen * 0.5));
+  const size = Math.min(wide ? 190 : 230, (VW - 140) / (maxLen * 0.5), (VH * 0.62) / (Math.min(4, shown.length) * 1.0));
   const slam = spring({ frame: t, fps: 30, config: { damping: 14, stiffness: 220 } });
-  const NUMS = Math.min(300, 900 / (Math.max(2, L.num.length) * 0.5));
+  const NUMS = Math.min(wide ? 240 : 300, (VW - 180) / (Math.max(2, L.num.length) * 0.5), VH * 0.25);
   return <AbsoluteFill style={{ background: bg, overflow: 'hidden' }}>
-    <div style={{ position: 'absolute', left: -200, top: 1500 + (1 - slam) * 300, width: 1500, height: 160, background: hl, opacity: 0.16, transform: 'rotate(-8deg)' }} />
-    {L.svg && !L.num ? <div style={{ position: 'absolute', right: 80, top: 230, opacity: 0.9 * slam, transform: `rotate(${(1 - slam) * -30}deg)` }}><Icon svg={L.svg} size={150} color={hl} width={2.4} /></div> : null}
-    {L.num ? <div style={{ position: 'absolute', left: 60, top: 260, fontFamily: BOLD, fontSize: NUMS, whiteSpace: 'nowrap', textTransform: 'uppercase', color: hl, lineHeight: 1, transform: `scale(${0.5 + 0.5 * slam})`, transformOrigin: 'left top' }}>{L.num}</div> : null}
-    <div style={{ position: 'absolute', left: 70, right: 70, top: L.num ? 300 + NUMS : 300, bottom: 420, display: 'flex', flexDirection: 'column', justifyContent: 'center',
+    <div style={{ position: 'absolute', left: -200, top: VH * 0.78 + (1 - slam) * 300, width: VW + 400, height: VH * 0.083, background: hl, opacity: 0.16, transform: 'rotate(-8deg)' }} />
+    {L.svg && !L.num ? <div style={{ position: 'absolute', right: 80, top: VH * 0.12, opacity: 0.9 * slam, transform: `rotate(${(1 - slam) * -30}deg)` }}><Icon svg={L.svg} size={150} color={hl} width={2.4} /></div> : null}
+    {L.num ? <div style={{ position: 'absolute', left: 60, top: VH * 0.135, fontFamily: BOLD, fontSize: NUMS, whiteSpace: 'nowrap', textTransform: 'uppercase', color: hl, lineHeight: 1, transform: `scale(${0.5 + 0.5 * slam})`, transformOrigin: 'left top' }}>{L.num}</div> : null}
+    <div style={{ position: 'absolute', left: 70, right: 70, top: L.num ? VH * 0.16 + NUMS : VH * 0.16, bottom: VH * 0.22, display: 'flex', flexDirection: 'column', justifyContent: 'center',
       fontFamily: BOLD, textTransform: 'uppercase', lineHeight: 0.98 }}>
       {shown.map((r, ri) => <div key={ri} style={{ whiteSpace: 'nowrap' }}>{r.map((w, wi) => {
         const p = spring({ frame: f - w.f + 2, fps: 30, config: { damping: 13, stiffness: 260 } });
@@ -371,14 +377,64 @@ const ChatLook: React.FC<P & { info: StoryInfo }> = ({ lines, accent, info }) =>
 const CtaTag: React.FC<{ font: string; color: string; bg: string; t: number }> = ({ font, color, bg, t }) => {
   if (!BRAND_UP) return null;
   const p = enter(t - 6, 11);
-  return <div style={{ position: 'absolute', left: 0, right: 0, top: 1700, display: 'flex', justifyContent: 'center', transform: `translateY(${(1 - p) * 120}px)`, opacity: p }}>
+  return <div style={{ position: 'absolute', left: 0, right: 0, bottom: 120, display: 'flex', justifyContent: 'center', transform: `translateY(${(1 - p) * 120}px)`, opacity: p }}>
     <div style={{ background: bg, color, fontFamily: font, fontSize: 54, padding: '18px 50px', borderRadius: 60 }}>Follow {BRAND}</div>
   </div>;
 };
 
 type P = { lines: StoryLine[]; words: Word[]; accent: string };
+const one = (look: StoryLook, p: P & { info: StoryInfo }) => look === 'stick' ? <StickLook {...p} /> : look === 'clay' ? <ClayLook {...p} />
+  : look === 'board' ? <BoardLook {...p} /> : look === 'chat' ? <ChatLook {...p} /> : <KineticLook {...p} />;
+
+// Each look is drawn on a 1080×1920 page. Other sizes show parts ("bands") of that page, laid out for the frame:
+// wide frames put the picture left and the words right; square-ish frames stack the bands and centre them.
+type Band = [number, number];  // the page's y from–to
+const BANDS: Record<string, { pic: Band[]; words: Band[] }> = {
+  stick: { pic: [[700, 1370]], words: [[220, 720], [1400, 1900]] },
+  clay: { pic: [[600, 1490]], words: [[230, 600], [1500, 1900]] },
+  board: { pic: [[270, 870], [870, 1470]], words: [[1470, 1900]] },
+};
+const pageBg = (look: StoryLook, p: P) => {
+  if (look === 'stick') return 'repeating-linear-gradient(180deg, #FBF7EE 0 52px, #DCE6F2 52px 54px)';
+  if (look === 'board') return 'radial-gradient(ellipse at 50% 40%, #FBFCFD, #E6E9EE)';
+  if (look === 'clay') { const f = useCurrentFrame(); let k = 0; p.lines.forEach((l, j) => { if (f >= l.from) k = j; });
+    const [a, b] = PASTEL[p.lines[k].mood] || PASTEL.happy; return `linear-gradient(170deg, ${a}, ${b})`; }
+  return '#000';
+};
+const Window: React.FC<{ band: Band; x: number; y: number; w: number; children: React.ReactNode }> = ({ band, x, y, w, children }) => {
+  const k = w / 1080;
+  return <div style={{ position: 'absolute', left: x, top: y, width: w, height: (band[1] - band[0]) * k, overflow: 'hidden' }}>
+    <div style={{ position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, transform: `scale(${k}) translateY(${-band[0]}px)`, transformOrigin: '0 0' }}><Banded.Provider value={true}>{children}</Banded.Provider></div>
+  </div>;
+};
+
 export const StoryEpisode: React.FC<P & { look: StoryLook; info: StoryInfo }> = ({ look, ...p }) => {
+  const { width: W, height: H } = useVideoConfig();
   if (!p.lines.length) return <AbsoluteFill style={{ background: '#000' }} />;
-  return look === 'stick' ? <StickLook {...p} /> : look === 'clay' ? <ClayLook {...p} /> : look === 'board' ? <BoardLook {...p} />
-    : look === 'chat' ? <ChatLook {...p} /> : <KineticLook {...p} />;
+  const scene = one(look, p);
+  if (Math.abs(W / H - 1080 / 1920) < 0.02) return <AbsoluteFill><div style={{ position: 'absolute', width: 1080, height: 1920,
+    transform: `scale(${W / 1080})`, transformOrigin: '0 0' }}>{scene}</div></AbsoluteFill>;
+  if (look === 'kinetic') return <AbsoluteFill>{scene}</AbsoluteFill>;  // lays itself out for the frame
+  const B = BANDS[look];
+  if (!B) {  // chat: the whole page, fitted to the height, on its own colour (the chat sits as a phone)
+    const k = Math.min(H / 1920, W / 1080);
+    return <AbsoluteFill style={{ background: look === 'chat' ? 'radial-gradient(circle at 50% 40%, #2A2A2E, #0B0B0C 70%)' : '#0B0B0C' }}>
+      <div style={{ position: 'absolute', left: (W - 1080 * k) / 2, top: (H - 1920 * k) / 2, width: 1080, height: 1920, transform: `scale(${k})`, transformOrigin: '0 0',
+        borderRadius: look === 'chat' ? 90 : 0, overflow: 'hidden', boxShadow: look === 'chat' ? '0 0 0 18px #1C1C1E, 0 40px 120px rgba(0,0,0,0.6)' : 'none' }}>{scene}</div>
+    </AbsoluteFill>;
+  }
+  const tall = (bs: Band[]) => bs.reduce((a, b) => a + b[1] - b[0], 0);
+  const bg = <AbsoluteFill style={{ background: pageBg(look, p) }} />;
+  if (W / H >= 1.2) {  // wide: picture left, words right
+    const col = W * 0.5 - 40;
+    const kp = Math.min(col / 1080, (H - 80) / tall(B.pic)), kw = Math.min(col / 1080, (H - 80) / tall(B.words));
+    const place = (bs: Band[], k: number, x0: number) => { let y = (H - tall(bs) * k) / 2;
+      return bs.map((b, i) => { const w = 1080 * k, el = <Window key={i} band={b} x={x0 + (col - w) / 2} y={y} w={w}>{scene}</Window>; y += (b[1] - b[0]) * k; return el; }); };
+    return <AbsoluteFill>{bg}{place(B.pic, kp, 40)}{place(B.words, kw, W * 0.5)}</AbsoluteFill>;
+  }
+  // square-ish: the words' first band, the picture, then the rest of the words, stacked and centred
+  const order = look === 'board' ? [...B.pic, ...B.words] : [B.words[0], ...B.pic, ...B.words.slice(1)];
+  const k = Math.min(W / 1080, (H - 40) / tall(order));
+  let y = (H - tall(order) * k) / 2;
+  return <AbsoluteFill>{bg}{order.map((b, i) => { const el = <Window key={i} band={b} x={(W - 1080 * k) / 2} y={y} w={1080 * k}>{scene}</Window>; y += (b[1] - b[0]) * k; return el; })}</AbsoluteFill>;
 };

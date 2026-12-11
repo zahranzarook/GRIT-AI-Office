@@ -527,10 +527,50 @@ DEFAULT_BOTS = [
     }
 ]
 
+SECRET_SETTINGS = ("unsplash_key", "pixabay_key", "pexels_key")  # kept in the Keychain / Credential Manager, never the database
+SECRET_MASK = "••••••••"
+_secret_cache = {}
+
+
+def _secret(k):
+    """A stock-photo key from the computer's password store (cached; '' when none or no store)."""
+    if k not in _secret_cache:
+        from . import tools
+        try:
+            _secret_cache[k] = tools.keychain_get(k, "GRIT AI Office stock keys") if tools.has_vault() else ""
+        except Exception:
+            _secret_cache[k] = ""
+    return _secret_cache[k]
+
+
+def _set_secret(k, value):
+    from . import tools
+    if not tools.has_vault():
+        raise RuntimeError("This computer has no password store the office can use, so the key wasn't saved.")
+    if value:
+        tools.keychain_set(k, value, "GRIT AI Office stock keys")
+    else:
+        try:
+            tools.keychain_delete(k, "GRIT AI Office stock keys")
+        except Exception:
+            pass
+    _secret_cache[k] = value
+
+
 def settings():
     """Defaults, overlaid with what the owner saved (stored in the local database, core/db.py)."""
     s = dict(DEFAULT_SETTINGS)
     s.update(db.all_settings())
+    for k in SECRET_SETTINGS:
+        if k not in DEFAULT_SETTINGS:
+            continue
+        if s.get(k):  # saved in the database by an earlier version: move it into the password store
+            try:
+                _set_secret(k, s[k])
+                db.set_settings({k: ""})
+            except Exception:
+                pass
+        s[k] = _secret(k) or s.get(k) or ""
     if s.get("assistant_name") == "Nova":  # the old default name, saved by earlier versions
         s["assistant_name"] = DEFAULT_SETTINGS["assistant_name"]
     return s
@@ -544,10 +584,25 @@ def owner():
 def save_settings(patch):
     """Save only known settings (unknown keys from the UI are ignored)."""
     clean = {k: v for k, v in (patch or {}).items() if k in DEFAULT_SETTINGS}
+    for k in SECRET_SETTINGS:
+        if k in clean:
+            v = (clean.pop(k) or "").strip()
+            if v != SECRET_MASK and v != _secret(k):
+                _set_secret(k, v)
+                db.audit("owner", "settings.key", k)
     if clean:
         db.set_settings(clean)
         db.audit("owner", "settings.save", ", ".join(sorted(clean)))
     return settings()
+
+
+def public_settings():
+    """Settings for the window: stock-photo keys show as saved, never in full."""
+    s = settings()
+    for k in SECRET_SETTINGS:
+        if s.get(k):
+            s[k] = SECRET_MASK
+    return s
 
 
 def _seeded(kind, defaults, read, write):

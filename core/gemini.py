@@ -172,11 +172,10 @@ def set_key(key):
         _cache["key"] = ""
         return {"ok": True, "removed": True}
     generate("Reply with the single word: ready", 0, key=key)  # test before saving
-    if tools.has_vault():
-        tools.keychain_set(ACCOUNT, key, SERVICE)
-    else:
-        os.makedirs(store.DATA_DIR, exist_ok=True)
-        with open(_KEY_FILE, "w") as f:
-            f.write(key)
+    if not tools.has_vault():  # never kept in a plain file
+        raise RuntimeError("This computer has no password store the office can use, so the key wasn't saved.")
+    tools.keychain_set(ACCOUNT, key, SERVICE)
+    if os.path.exists(_KEY_FILE):  # an earlier version's plain copy
+        os.remove(_KEY_FILE)
     _cache["key"] = key
     return {"ok": True, "model": store.settings().get("gemini_model") or "gemini-flash-latest"}

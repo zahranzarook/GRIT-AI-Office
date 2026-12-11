@@ -15,3 +15,4 @@ video-engine/scripts/*.stories.json
 # product key signing material never goes in the repo
 signing-key.json
 issued-keys.csv
+logs/

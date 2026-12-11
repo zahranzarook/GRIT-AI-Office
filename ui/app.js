@@ -654,14 +654,14 @@ function editBot(id, preset) {
 
 async function runBotSheet(id, preset = "", solo = false) {
   const b = botById(id);
-  openSheet(`<h2>${esc(b.emoji)} ${esc(b.name)}</h2><div class="sub">${b.tool === "video" ? "Make a video on its own: pick a folder, then a look or your own instructions." : "Each bot passes its work to the next one."}</div>
+  openSheet(`<h2>${esc(b.emoji)} ${esc(b.name)}</h2><div class="sub">${b.tool === "video" ? "Make a video on its own: describe it, or pick a folder of your script, pictures and clips. Then choose a look." : "Each bot passes its work to the next one."}</div>
     ${b.tool === "video" ? `<div class="field"><label>Folder</label><div class="vf-pick"><span id="vfPath" class="vf-path">No folder chosen</span><button class="pill-btn" id="vfChoose">Choose folder…</button></div>
         <span class="hint">The editor uses what's inside: your script, voice-over, pictures and clips.</span></div>
       <div class="field"><label>How should the editor work?</label><div class="seg"><button data-vmode="look" class="on">🎬 Make a video in a look</button><button data-vmode="open">✍️ Open: do exactly what I write</button></div></div>
       <div class="field" id="vLookF"><label>Look</label><select id="rLook"><option value="">The brand's own look</option>
         ${(S.video_styles || []).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}
         ${(S.settings.custom_styles || []).map(c => `<option value="custom:${esc(c.id)}">${esc(c.name)} (your look)</option>`).join("")}</select></div>` : ""}
-    <div class="field"><label id="rInLabel">${b.tool === "research_write" ? "Topic (optional — if empty, the team picks one from the brand's usual brief)" : b.tool === "video" ? "Anything to add (optional). No script in the folder? Write the script here." : "Extra input (optional)"}</label><textarea id="rIn" placeholder="${b.tool === "research_write" ? "e.g. why every small café needs a website" : b.tool === "video" ? "e.g. keep it under 40 seconds, use the photos in order, end on the logo" : "Anything to add for this run"}">${esc(preset)}</textarea></div>
+    <div class="field"><label id="rInLabel">${b.tool === "research_write" ? "Topic (optional — if empty, the team picks one from the brand's usual brief)" : b.tool === "video" ? "No folder? Just describe the video. With a folder: anything to add, or the script if it has none." : "Extra input (optional)"}</label><textarea id="rIn" placeholder="${b.tool === "research_write" ? "e.g. why every small café needs a website" : b.tool === "video" ? "e.g. keep it under 40 seconds, use the photos in order, end on the logo" : "Anything to add for this run"}">${esc(preset)}</textarea></div>
     ${b.tool === "research_write" ? `<div class="field"><label>Brand</label><select id="rBrand">
       ${S.brands.map(x => `<option value="${esc(x.id)}" ${x.id === b.brand ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
       <span class="hint">The whole team works for this brand: research, script, files and the video, in the brand's own style.</span></div>` : ""}
@@ -682,18 +682,19 @@ async function runBotSheet(id, preset = "", solo = false) {
     $$("[data-vmode]").forEach(x => x.onclick = () => {
       vMode = x.dataset.vmode; $$("[data-vmode]").forEach(y => y.classList.toggle("on", y === x));
       $("#vLookF").hidden = $("#vOwnF").hidden = vMode === "open";
-      $("#rInLabel").textContent = vMode === "open" ? "Tell the editor exactly what to do" : "Anything to add (optional). No script in the folder? Write the script here.";
+      $("#rInLabel").textContent = vMode === "open" ? "Tell the editor exactly what to do" : "No folder? Just describe the video. With a folder: anything to add, or the script if it has none.";
       $("#rIn").placeholder = vMode === "open" ? "e.g. cut the background of talk.mp4 and put me bottom-right on broll.mp4, add captions and soft music" : "e.g. keep it under 40 seconds, use the photos in order, end on the logo";
     });
   }
   $("#rGo").onclick = async () => {
-    if (b.tool === "video" && !vFolder) return toast("Choose a folder first");
+    if (b.tool === "video" && !vFolder && (vMode === "open" || !$("#rIn").value.trim())) return toast("Choose a folder, or write what the video should be about");
     if (b.tool === "video" && vMode === "open" && !$("#rIn").value.trim()) return toast("Write what the editor should do");
     $("#rGo").disabled = true; $("#rGo").textContent = "Working…";
     const out = $("#rOut"); out.innerHTML = `<div class="thinking" style="margin-top:12px"><div class="step">Starting</div></div>`;
     try {
-      const vid = b.tool === "video" ? `folder: ${vFolder}\n` + (vMode === "open" ? "style: open\n" : ($("#rLook").value ? `style: ${$("#rLook").value}\n` : "") + ($("#rOwnPics").checked ? "images: own\n" : "")) : "";
-      const { job } = await api("/api/bots/run", { id, input: vid + $("#rIn").value + ($("#rHireBrand") ? "\nbrand: " + ($("#rHireBrand").value || "none") : ""), solo: b.tool === "video" ? true : !!$("#rSolo")?.checked, brand: $("#rBrand")?.value || "" });
+      const about = b.tool === "video" && !vFolder && !/\b(video|reel|short|clip)\b/i.test($("#rIn").value) ? "Make a video about " : "";
+      const vid = b.tool === "video" ? (vFolder ? `folder: ${vFolder}\n` : "") + (vMode === "open" ? "style: open\n" : ($("#rLook").value ? `style: ${$("#rLook").value}\n` : "") + ($("#rOwnPics").checked ? "images: own\n" : "")) : "";
+      const { job } = await api("/api/bots/run", { id, input: vid + about + $("#rIn").value + ($("#rHireBrand") ? "\nbrand: " + ($("#rHireBrand").value || "none") : ""), solo: b.tool === "video" ? true : !!$("#rSolo")?.checked, brand: $("#rBrand")?.value || "" });
       const results = await waitJob(job, steps => { $(".thinking", out).innerHTML = steps.slice(-5).map(s => `<div class="step">${esc(s)}</div>`).join(""); });
       out.innerHTML = results.map((r, i) => `<div class="result"><div class="hd">${esc(r.emoji)} ${esc(r.name)}${r.brand ? ` <span class="tag">${esc(r.brand)}</span>` : ""} <span class="tag">${r.status === "done" ? r.seconds + "s" : "error"}</span></div>
         ${r.notes ? `<div class="note" style="white-space:pre-wrap;margin:0 0 8px">${esc(r.notes)}</div>` : ""}<div class="out ${isSi(r.output) ? "si" : ""}">${esc(r.output)}</div><div class="actions" data-i="${i}"></div></div>`).join("");
@@ -1090,12 +1091,12 @@ $("#openSettings").onclick = () => {
   openSheet(`<h2>Settings</h2><div class="sub">Everything runs on this computer.</div>
     <div class="health">${row(h.ollama, "Ollama running")}${row(h.model_ok, "Model <b>" + esc(s.model) + "</b> installed")}
       ${row(h.ddgs, "Web search package" + (h.ddgs ? "" : " (using fallback)"))}${row(!!SR, "Voice input (Chrome)")}
-      ${row(h.gemini, "Gemini connected (optional boost)")}${row(h.groq, "Groq connected (optional boost)")}${row(h.word, "Word file export")}</div>
+      ${row(h.gemini, h.gemini ? "Gemini connected (optional boost)" : "Gemini not connected (optional boost)")}${row(h.groq, h.groq ? "Groq connected (optional boost)" : "Groq not connected (optional boost)")}${row(h.word, "Word file export")}</div>
     <div class="field"><label>Gemini API key (free)</label>
-      <div class="task-meta"><input id="sGemini" type="password" placeholder="${h.gemini ? "•••••••• saved in Keychain" : "Paste your key"}"><button class="pill-btn" id="sGemSave">${h.gemini ? "Replace" : "Connect"}</button></div>
+      <div class="task-meta"><input id="sGemini" type="password" placeholder="${h.gemini ? "•••••••• saved securely on this computer" : "Paste your key"}"><button class="pill-btn" id="sGemSave">${h.gemini ? "Replace" : "Connect"}</button></div>
       <span class="hint">Get one free at <a href="https://aistudio.google.com/apikey" target="_blank" style="color:#ff8f92">aistudio.google.com/apikey</a> (sign in with Google → Create API key). No card needed. Google may use free-tier prompts to improve its products.</span></div>
     <div class="field"><label>Groq API key (free backup)</label>
-      <div class="task-meta"><input id="sGroq" type="password" placeholder="${h.groq ? "•••••••• saved in Keychain" : "Paste your key"}"><button class="pill-btn" id="sGroqSave">${h.groq ? "Replace" : "Connect"}</button></div>
+      <div class="task-meta"><input id="sGroq" type="password" placeholder="${h.groq ? "•••••••• saved securely on this computer" : "Paste your key"}"><button class="pill-btn" id="sGroqSave">${h.groq ? "Replace" : "Connect"}</button></div>
       <span class="hint">From <a href="https://console.groq.com/keys" target="_blank" style="color:#ff8f92">console.groq.com/keys</a>. When Gemini's free limit runs out, the team carries on with Groq instead of the small model on your Mac.</span></div>
     <div class="two"><div class="field"><label>Office name</label><input id="sOffice" value="${esc(s.office_name || "")}" placeholder="e.g. Sunny Studio"><span class="hint">Shown on the office wall. Add a second line with |, e.g. Sunny Studio | Design team</span></div>
       <div class="field"><label>Your name</label><input id="sUser" value="${esc(s.user_name || "")}" placeholder="What the team calls you"></div></div>
@@ -1118,8 +1119,8 @@ $("#openSettings").onclick = () => {
     <label class="switch"><span>🏢 Show the 3D office</span><input type="checkbox" id="sOffice3d" ${s.office_3d !== false ? "checked" : ""}><span class="k"></span></label>
     <label class="switch"><span>🍕 Pizza party button in the office</span><input type="checkbox" id="sPizza" ${s.pizza_party !== false ? "checked" : ""}><span class="k"></span></label>
     <label class="switch"><span>🎨 The video editor designs each scene (needs a Gemini key)</span><input type="checkbox" id="sScenes" ${s.custom_scenes !== false ? "checked" : ""}><span class="k"></span></label>
-    <div class="two"><div class="field"><label>Unsplash key (free)</label><input id="sUnsplash" value="${esc(s.unsplash_key || "")}" placeholder="unsplash.com/developers"></div>
-      <div class="field"><label>Pixabay key (free)</label><input id="sPixabay" value="${esc(s.pixabay_key || "")}" placeholder="pixabay.com/api/docs"></div></div>
+    <div class="two"><div class="field"><label>Unsplash key (free)</label><input id="sUnsplash" type="password" value="${esc(s.unsplash_key || "")}" placeholder="unsplash.com/developers"></div>
+      <div class="field"><label>Pixabay key (free)</label><input id="sPixabay" type="password" value="${esc(s.pixabay_key || "")}" placeholder="pixabay.com/api/docs"></div></div>
     <span class="hint" style="display:block;margin:-6px 0 12px">The video editor finds every picture as a free stock photo. These two keys add the best libraries for modern scenes; without them it uses Openverse and Wikimedia Commons.</span>
     <div class="field"><label>Polish prompt (Gemini & ChatGPT)</label><textarea id="sPolish" style="min-height:110px">${esc(s.polish_prompt)}</textarea><span class="hint">Keep {brand} and {text} in it.</span></div>
     <div class="field"><label>Saved outputs</label><div class="hint">${esc(S.outputs_dir)}</div></div>
@@ -1155,10 +1156,10 @@ $("#openSettings").onclick = () => {
   });
   $("#sVoiceTry").onclick = () => speak("Good evening. Everything is running smoothly. What shall we make today?", true, $("#sVoice").value);
   $("#sSave").onclick = async () => {
-    await api("/api/settings", { assistant_name: $("#sName").value.trim() || "GRIT AI", office_name: $("#sOffice").value.trim(), user_name: $("#sUser").value.trim(), business: $("#sBiz").value.trim(), model: $("#sModel").value, speak_replies: $("#sSpeak").checked,
+    try { await api("/api/settings", { assistant_name: $("#sName").value.trim() || "GRIT AI", office_name: $("#sOffice").value.trim(), user_name: $("#sUser").value.trim(), business: $("#sBiz").value.trim(), model: $("#sModel").value, speak_replies: $("#sSpeak").checked,
       internet: $("#sNet").checked, email_count: +$("#sCount").value || 15, ollama_url: $("#sUrl").value.trim(), polish_prompt: $("#sPolish").value,
       voice: $("#sVoice").value || "en-GB-RyanNeural", fast_chat: $("#sFast").checked, auto_listen: $("#sListen").checked, wake_word: $("#sWake").checked, custom_scenes: $("#sScenes").checked, office_3d: $("#sOffice3d").checked, pizza_party: $("#sPizza").checked,
-      unsplash_key: $("#sUnsplash").value.trim(), pixabay_key: $("#sPixabay").value.trim() });
+      unsplash_key: $("#sUnsplash").value.trim(), pixabay_key: $("#sPixabay").value.trim() }); } catch (e) { toast(e.message); return; }
     closeSheet(); toast("Saved"); load();
   };
   $("#sClear").onclick = async () => { await api("/api/chat/clear", {}); await api("/api/meeting/clear", {}); $$("#meetFeed .msg").forEach(m => m.remove()); $("#meetHero").style.display = ""; $$("#feed .msg").forEach(m => m.remove()); $("#view-talk").classList.remove("chatting"); closeSheet(); };

@@ -56,9 +56,14 @@ class LicenseTests(unittest.TestCase):
         license._post = self.server
         license._DEVICE.clear()
         license._DEVICE["id"] = "a" * 32
+        license._trial_cache.clear()
+        self._vault, self.vault = license._vault, {}
+        license._vault = lambda v=None: self.vault.__setitem__("d", v) or v if v else self.vault.get("d", "")
 
     def tearDown(self):
         license.PUBLIC_KEY, license._post = self._pub, self._post
+        license._vault = self._vault
+        license._trial_cache.clear()
         license._DEVICE.clear()
         db.close()
         shutil.rmtree(self.dir, ignore_errors=True)
@@ -66,6 +71,19 @@ class LicenseTests(unittest.TestCase):
     def end_trial(self):
         old = (datetime.date.today() - datetime.timedelta(days=license.TRIAL_DAYS + 1)).isoformat()
         db.set_settings({"_license.trial_start": old})
+        license._trial_cache.clear()
+        self.vault.clear()
+
+    def test_trial_survives_reset_and_clock(self):
+        self.end_trial()
+        self.assertEqual(license.status()["state"], "expired")
+        db.set_settings({"_license.trial_start": ""})  # the office's data wiped: the computer's own copy still counts
+        license._trial_cache.clear()
+        self.assertEqual(license.status()["state"], "expired")
+        future = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
+        db.set_settings({"_license.last_seen": future, "_license.trial_start": datetime.date.today().isoformat()})
+        self.vault.clear(); license._trial_cache.clear()
+        self.assertEqual(license.status()["days_left"], license.TRIAL_DAYS - 3)  # the clock turned back: no extra days
 
     def test_key_round_trip_and_tamper(self):
         key = license.make_key(SECRET, edition=2, max_major=1, days=90)

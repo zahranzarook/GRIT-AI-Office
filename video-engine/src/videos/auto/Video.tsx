@@ -563,7 +563,7 @@ export const AutoEpisode: React.FC = () => {
   if (E.style === 'toon') return <FitFrame><ToonRoot /></FitFrame>;
   if (E.style === 'anim') return <FitFrame><AnimRoot /></FitFrame>;
   if (E.style === 'saga') return <FitFrame><SagaRoot /></FitFrame>;
-  if (STORY_LOOKS.includes(E.style as string)) return <FitFrame><StoryRoot /></FitFrame>;
+  if (STORY_LOOKS.includes(E.style as string)) return <StoryRoot />;  // lays itself out for any size
   if (LAND) return E.style === 'build' ? <BuildLand /> : <LandEpisode />;
   return <FitFrame><VerticalEpisode /></FitFrame>;
 };

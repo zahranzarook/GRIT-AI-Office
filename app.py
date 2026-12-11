@@ -39,7 +39,7 @@ LOCKED_OK = {"/api/license/activate", "/api/license/remove", "/api/license/relea
 
 
 def public_state():
-    s = store.settings()
+    s = store.public_settings()
     return {
         "settings": s,
         "bots": store.bots(),
@@ -313,9 +313,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/models/pull":  # the owner pressed Download on a model
             return self.send_json(models.pull(data.get("name", "")))
         if path == "/api/models/use":
-            return self.send_json({"settings": models.use(data.get("name", ""))})
+            models.use(data.get("name", ""))
+            return self.send_json({"settings": store.public_settings()})
         if path == "/api/settings":
-            return self.send_json(store.save_settings(data))
+            try:
+                store.save_settings(data)
+            except RuntimeError as e:
+                return self.send_json({"error": str(e)}, 400)
+            return self.send_json(store.public_settings())
         if path == "/api/wake/heard":  # the window heard "Hey GRIT"
             wake.heard()
             return self.send_json({"ok": True})
@@ -458,6 +463,9 @@ class Handler(BaseHTTPRequestHandler):
             br = data.get("brand") or {}
             if not br.get("id"):
                 br["id"] = store.new_id("brand")
+            if br.get("folder") == "My Business" and br.get("name") not in ("", "My Business") and \
+                    not os.path.isdir(os.path.join(store.STUDIO_DIR, "My Business")):  # the starter brand, renamed before it made anything
+                br["folder"] = ""
             if not str(br.get("folder") or "").strip():  # every page/brand gets its own folder for its videos and files
                 br["folder"] = re.sub(r"[^\w &'.-]+", "", str(br.get("name") or "Brand")).strip(" .")[:50] or "Brand"
             ending = br.pop("ending", None)

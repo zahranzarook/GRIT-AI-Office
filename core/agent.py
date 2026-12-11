@@ -631,6 +631,8 @@ def run_bot(bot, given_input, step):
             output = video.edit_episode(given_input or task, sub)
         elif chain("folder") and not first:
             output = video.make_episode(chain("folder"), sub, vstyle, vbrand, own, request=said)
+        elif video_topic(said):  # "make a whiteboard video about X": research, write, plan and make it from the prompt alone
+            output = video_from_prompt(said, vstyle, vbrand or brand_id, sub)
         else:
             output = video.make_episode(first if len(first) < 120 else "", sub, vstyle, vbrand, own, request=said)
     else:
@@ -663,6 +665,55 @@ def _save_docx(folder, name, title, body, subtitle):
     final = os.path.join(folder, name)
     os.replace(path, final)
     return final
+
+
+VIDEO_FILLER = set("""a an the me us my our please can you could make create build do render produce give video videos reel reels
+short shorts clip one new quick for in of with style look it this that and to i want need horizontal vertical landscape portrait
+square widescreen youtube tiktok instagram 16 9 1 4 5 x by about from minute minutes min second seconds now today again final finished up ready start go""".split())
+
+
+def video_topic(said):
+    """The topic when the request asks for a new video on something (not a folder, not an edit), else ''."""
+    t = (said or "").strip()
+    if not re.search(r"\b(make|create|build|render|produce|do|give)\b.*\b(video|reel|short|clip|animation|cartoon)\b", t, re.I):
+        return ""
+    if re.search(r"\b(folder|episode|reel folder)\b", t, re.I):  # a folder was meant: that's the folder route
+        return ""
+    names = {w for bt in store.bots() for w in re.findall(r"[a-z0-9']+", (bt.get("name") or "").lower())}
+    words = [w for w in re.findall(r"[a-z0-9']+", t.lower()) if w not in VIDEO_FILLER and w not in names and not w.isdigit()]
+    look = video.look_asked(t)
+    if look:
+        drop = set(re.findall(r"[a-z0-9']+", video.STYLE_NAMES.get(look, "").lower())) | {"stick", "figure", "figures", "man",
+               "whiteboard", "board", "white", "kinetic", "type", "typography", "clay", "3d", "text", "message", "messages", "chat",
+               "cartoon", "animated", "comedy", "cinematic", "documentary", "captions", "shapes"}
+        words = [w for w in words if w not in drop]
+    return t if words else ""
+
+
+def video_from_prompt(said, vstyle, brand_id, sub):
+    """A video from a prompt alone: research (when the internet is on), the script, the reel files, then the video.
+    Every step that fails is reported and the next one carries on with what there is."""
+    b = store.brand(brand_id) if brand_id else None
+    b = b or (store.brands() or [None])[0]
+    if not b:
+        raise RuntimeError("Add a brand first (Brands tab), so the video has a name, a voice and a folder.")
+    topic = re.sub(r"(?i)^.*?\b(?:about|on|explaining)\b\s*", "", said).strip() or said
+    research = ""
+    if store.settings().get("internet", True):
+        try:
+            research, _ = tools.research(topic, "", sub)
+        except Exception as e:
+            sub("Couldn't research online (%s); writing from well-known facts" % str(e)[:60])
+    CHAIN.research = research
+    fmt = tools.video_format(said)
+    CHAIN.fmt = fmt if fmt.get("minutes") else None  # a length was asked for; the size alone is handled by the editor
+    try:
+        script = tools.write_script(said, b["id"], research, "", sub)
+    except Exception as e:
+        sub("The script writer failed (%s); using your request as the script" % str(e)[:60])
+        script = said
+    make_reel(script, b["id"], sub)
+    return video.make_episode(CHAIN.folder, sub, vstyle, b["id"], False, request=said)
 
 
 def make_reel(text, brand_id, sub):

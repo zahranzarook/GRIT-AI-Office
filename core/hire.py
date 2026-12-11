@@ -451,7 +451,7 @@ def design(description):
         raise RuntimeError("I couldn't reach a model to design the hire. Check your internet or Qwen.")
     sch = raw.get("schedule") or {}
     bot = {
-        "name": safe_name(raw.get("name") or "Nova", 24), "title": str(raw.get("title") or "New hire")[:40].upper(),
+        "name": safe_name(raw.get("name") or "Sam", 24), "title": str(raw.get("title") or "New hire")[:40].upper(),
         "emoji": str(raw.get("emoji") or "🤖")[:4], "color": raw.get("color") if re.fullmatch(r"#[0-9a-fA-F]{6}", str(raw.get("color") or "")) else "#4a7fb5",
         "avatar": raw.get("avatar") if raw.get("avatar") in from_ui_avatars else "",
         "tool": "agent", "role": str(raw.get("role") or description).strip(), "task": str(raw.get("task") or "").strip(),

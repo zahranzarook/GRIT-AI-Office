@@ -1098,6 +1098,26 @@ def norm_style(x):
     return STYLE_WORDS.get(x) or next((v for k, v in STYLE_WORDS.items() if k in x.split()), None)
 
 
+LOOK_WORDS = [  # words in a request → a look (most specific first)
+    ("stick", r"stick[\s-]?(?:figures?|man|men|people)|stickman"), ("chat", r"text[\s-]?messages?|texting|imessage|chat story|whatsapp chat"),
+    ("board", r"white[\s-]?board|doodle"), ("kinetic", r"kinetic|typography|text animation"), ("clay", r"clay(?:mation)?|3d"),
+    ("toon", r"comedy|stand[\s-]?up"), ("anim", r"cartoon|animated|animation"), ("saga", r"cinematic"), ("legend", r"documentary"),
+    ("captions", r"bold captions?|captions"), ("shapes", r"playful shapes|shapes"), ("matte", r"clean motion"),
+    ("grit", r"dark tech"), ("build", r"tech explainer")]
+
+
+def look_asked(text):
+    """A look named in the request ('a whiteboard video about…', '… in stick figure style'), or None.
+    Only the words before the topic count, or a look followed by 'style'/'look', so 'a video about 3D printing' stays put."""
+    t = (text or "").lower()
+    head = re.split(r"\b(?:about|on|explaining|that|where|showing)\b", t, 1)[0]
+    for look, pat in LOOK_WORDS:
+        if look in STYLE_NAMES and (re.search(r"\b(?:%s)\b" % pat, head) or
+                                    re.search(r"\b(?:%s)\s*(?:style|look|video|animation)\b" % pat, t)):
+            return look
+    return None
+
+
 def requested_style(folder, given=None):
     """Run-sheet choice wins, then the brief's VIDEO STYLE, then style.txt in the folder, else the brand's look, else Free."""
     if norm_style(given):
@@ -1842,6 +1862,7 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
         raise RuntimeError("No reel waiting for a video. Reels are made by the team's daily round (GRIT Studio › brand › date).")
     b = CTX["brand"] = (store.brand(brand) if brand else None) or brand_of_folder(folder) or store.brand("legendopedia")
     run_look = style if style in STYLE_NAMES or str(style or "").startswith("custom:") else ""  # a look picked for this video
+    run_look = run_look or look_asked(request) or ""  # or one named in the request ("a whiteboard video about…")
     LOOK = store.video_style({"video_style": run_look}) if run_look else store.video_style(b)
     from . import rules
     rules.set_scope((b or {}).get("id"), rules.scope()[1] or "editor")  # this video follows its brand's rules
@@ -2038,8 +2059,9 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
 
     report = ["🎬 **%s** is ready: %s, %d scenes%s." % (title, ("%d:%02d minutes" % divmod(int(tj["duration"]), 60)) if tj["duration"] >= 90
                                                       else "%.0f seconds" % tj["duration"], len(scenes),
-                                                      (", %s" % ("horizontal 16:9" if wide else "vertical 9:16")) if fmt else ""),
-              "Saved in the episode folder%s." % ((" and GRIT Studio › %s › 05 Videos" % b["folder"]) if out_dir and os.path.isdir(store.STUDIO_DIR) else ""),
+                                                      (", %s" % {"16:9": "horizontal 16:9", "1:1": "square 1:1", "4:5": "portrait 4:5"}.get(
+                                                          fmt.get("aspect"), "vertical 9:16")) if fmt else ""),
+              "Saved in %s%s." % (folder, (" and GRIT Studio › %s › 05 Videos" % b["folder"]) if out_dir and os.path.isdir(store.STUDIO_DIR) else ""),
               "Voice: %s." % ("your voice-over, timed to the script" if audio else ("free AI voices, one per cast member" if vstyle in ("toon", "anim") else "free AI voice (%s); add your own recording to replace it" % (brand_voice(b) or VOICE))),
               "Style: %s%s." % (STYLE_NAMES[vstyle], " (Free mode picked it from the script; mixed scenes: %d)" % sum(1 for x in scenes if x.get("style")) if free else ""),
               ("Images: none used (Playful shapes is all cartoon)." if vstyle == "shapes" and imgs else "Images: %d used." % len(imgs)) if imgs else ("Images: none (this brand is all product mockups and motion graphics)." if vstyle == "build" else
