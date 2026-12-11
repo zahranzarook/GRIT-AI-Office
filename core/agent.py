@@ -504,6 +504,8 @@ def chain(key, default=None):
 
 
 def run_bot(bot, given_input, step):
+    from core import license
+    license.guard("team")
     tool = bot.get("tool", "chat")
     task = (bot.get("task") or "").strip()
     role = bot.get("role", "")

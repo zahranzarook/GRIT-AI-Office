@@ -10,11 +10,15 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-from core import agent, db, hire, store, tools  # noqa: E402
+from core import agent, db, hire, license, store, tools  # noqa: E402
 
 
 class DepartmentTests(unittest.TestCase):
     def setUp(self):
+        self._can = license.can_work  # these tests run the team as a licensed office
+        license.can_work = lambda: True
+        license._AT["t"] = 0.0
+        self.addCleanup(lambda: (setattr(license, "can_work", self._can), license._AT.update(t=0.0)))
         self.dir = os.path.realpath(tempfile.mkdtemp(prefix="aio-depts-"))
         self.home = os.path.join(self.dir, "home")
         os.makedirs(self.home)

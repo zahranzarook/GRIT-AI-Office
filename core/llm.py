@@ -24,6 +24,8 @@ def _post(url, body, timeout):
 
 def chat(messages, schema=None, temperature=0.6, timeout=600, keep_alive="1m"):
     """Send a chat to Ollama and return the reply text (or parsed JSON when schema is given)."""
+    from core import license
+    license.guard("model")
     from . import rules
     messages = rules.add_to_messages(messages)  # the owner's standing rules for whoever this call works for
     s = store.settings()

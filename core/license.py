@@ -1,4 +1,9 @@
-"""Product keys: a free trial, then the office works with a GRIT product key.
+"""Product keys: a free trial key, then the office works with a GRIT product key.
+
+Free trial: the office asks for the free trial key from the owner's GRIT account (grittech.io › My Downloads) on first
+launch and activates it online once. GRIT's server allows one free trial per computer (it only ever sees an anonymous
+hash of this computer's hardware id) and says when the 7 days began; after that the office needs no internet. The start
+day is also kept in the computer's password store, and turning the clock back doesn't add days.
 
 A key is a small record signed with GRIT's private key (Ed25519); the office checks the signature with the public key
 below. The private key never ships with the app (GRIT's payment server and packaging/keys/grit_keys.py make keys).
@@ -32,7 +37,9 @@ PUBLIC_KEY_HEX = "32247c0383a679f443c32f7b6f775a90c5055c62c23dc73ec7cd04b6688427
 PUBLIC_KEY = bytes.fromhex(PUBLIC_KEY_HEX) if re.fullmatch(r"[0-9a-f]{64}", PUBLIC_KEY_HEX) else b""
 TRIAL_DAYS = 7
 EPOCH = datetime.date(2026, 1, 1)
-EDITIONS = {1: "Standard", 2: "Beta", 3: "Pro"}
+EDITIONS = {1: "Standard", 2: "Beta", 3: "Pro", 4: "Trial"}
+FIND_KEY_URL = "https://grittech.io/account/?tab=downloads"  # the owner's free trial key (and paid keys) live here
+TRIAL_URL = "https://grittech.io/products/grit-ai-office/#trial"
 ALPHA = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # Crockford base32: no I, L, O or U
 FMT = ">BBBHH4s"  # version, edition, max major, issued, expires, key id
 API = "https://pay.grittech.io"
@@ -300,11 +307,17 @@ def status():
     key = db.get_setting("_license.key") or ""
     info = {"state": "trial", "trial_days": TRIAL_DAYS, "name": db.get_setting("_license.name") or "",
             "email": db.get_setting("_license.email") or "", "device": device_name()[0]}
+    if not key:  # first launch: the free trial starts with the trial key from the owner's GRIT account
+        info.update(state="no_key", find_url=FIND_KEY_URL, trial_url=TRIAL_URL,
+                    message="Paste your free trial key to start your 7-day trial. It's in your GRIT account › My Downloads.")
+        return info
     if key:
         try:
             k = parse_key(key)
-            info.update(k, key_hint=key[:10] + "…" + key[-5:])
+            info.update(k, key_hint=key[:10] + "…" + key[-5:], find_url=FIND_KEY_URL, trial_url=TRIAL_URL)
             act = read_activation(db.get_setting("_license.activation") or "", k["key_id"])
+            if k["edition"] == "Trial":
+                return _trial_status(info, act, today)
             if k["expires"] and today > datetime.date.fromisoformat(k["expires"]):
                 info.update(state="key_expired", message="Your %s key ended on %s." % (k["edition"], k["expires"]))
             elif _major() > k["max_major"]:
@@ -333,8 +346,41 @@ def status():
     return info
 
 
+def _trial_status(info, act, today):
+    """A trial key: active for 7 days from the day GRIT's server first saw it on this computer (or the computer's own
+    record of the start, whichever is earlier). No internet needed after the one activation."""
+    from core import db
+    if not act or act.get("e") != "Trial":
+        info.update(state="not_active", message=db.get_setting("_license.problem") or
+                    "Your free trial key isn't active on this computer yet. Connect to the internet and press Start my free trial.")
+        return info
+    local = datetime.date.fromisoformat(trial_start())
+    server = datetime.date.fromisoformat(act["t"]) if _valid(act.get("t")) else local
+    start = server if (local - server).days > 1 else local  # the server's day is in UTC: only trust it when clearly earlier
+    days = int(act.get("n") or TRIAL_DAYS)
+    left = days - (today - start).days
+    info.update(trial_days=days, days_left=max(0, left), trial_start=start.isoformat(),
+                trial_ends=(start + datetime.timedelta(days=days)).isoformat())
+    info["state"] = "trial" if left > 0 else "expired"
+    return info
+
+
 def can_work():
     return status()["state"] in ("active", "trial")
+
+
+_AT = {"t": 0.0, "ok": False}
+
+
+def guard(what=""):
+    """Stop here when the office may not work (no trial key, trial over, key not covering this computer).
+    Called by the request router, the team runner, the AI model and the video editor, so one edit doesn't open it.
+    The answer is kept for a minute so the many calls in one job stay fast."""
+    now = time.time()
+    if now - _AT["t"] > 60:
+        _AT["ok"], _AT["t"] = can_work(), now
+    if not _AT["ok"]:
+        raise PermissionError(blocked_message())
 
 
 def developer_allowed():
@@ -345,6 +391,8 @@ def developer_allowed():
 
 def blocked_message():
     s = status()
+    if s["state"] == "expired":
+        return "Your free trial has ended. Add your product key to keep using GRIT AI Office."
     return s.get("message") or "Your free trial has ended. Add your product key to keep using GRIT AI Office."
 
 
@@ -375,6 +423,7 @@ def activate(key, name="", email=""):
     _store_answer(key, r)
     db.audit("owner", "license.activate", k["key_id"], k["edition"])
     trial_start()
+    _AT["t"] = 0.0
     return status()
 
 
@@ -389,6 +438,8 @@ def refresh(force=False):
     except ValueError:
         return status()
     act = read_activation(db.get_setting("_license.activation") or "", k["key_id"])
+    if k["edition"] == "Trial" and act:  # a trial needs no check-ins: it runs offline until it ends
+        return status()
     if act and not force and (datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) - _issued(act)).days < RENEW_AFTER_DAYS:
         return status()
     try:
@@ -397,7 +448,7 @@ def refresh(force=False):
         return status()  # offline: the activation keeps working until its date
     if code == 200 and r.get("activation") and read_activation(r["activation"], k["key_id"]):
         _store_answer(key, r)
-    elif r.get("code") in ("revoked", "moved", "expired", "invalid", "in_use"):
+    elif r.get("code") in ("revoked", "moved", "expired", "invalid", "in_use", "trial_over", "trial_used"):
         db.set_settings({"_license.activation": "", "_license.problem": r.get("error", "")[:300]})
         db.audit("system", "license.check", k["key_id"], r.get("code", ""))
     return status()
