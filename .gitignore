@@ -11,3 +11,7 @@ video-engine/public/voice/*
 video-engine/public/media/*
 video-engine/public/brand/
 video-engine/scripts/*.stories.json
+
+# product key signing material never goes in the repo
+signing-key.json
+issued-keys.csv

@@ -1098,7 +1098,7 @@ $("#openSettings").onclick = () => {
     <div class="two"><div class="field"><label>Assistant name</label><input id="sName" value="${esc(s.assistant_name)}"></div>
       <div class="field"><label>Model</label><select id="sModel">${(h.models.length ? h.models : [s.model]).map(m => `<option ${m === s.model ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 14px"><button class="pill-btn" id="sEngine">🖥 This computer & AI models</button><button class="pill-btn" id="sFolders">📁 Folders</button><button class="pill-btn" id="sSetup">✨ Run setup again</button><button class="pill-btn" id="sQuit">⏹ Quit the office</button></div>
-    ${window.Maintain ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 14px"><button class="pill-btn" id="sUpd">⬇ Updates</button><button class="pill-btn" id="sDev">🔗 Developer: connect your AI agent</button><button class="pill-btn" id="sBug">⚠ Report a problem</button><button class="pill-btn" id="sAbout">About GRIT AI Office</button></div>` : ""}
+    ${window.Maintain ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 14px"><button class="pill-btn" id="sUpd">⬇ Updates</button><button class="pill-btn" id="sDev">🔗 Developer: connect your AI agent</button><button class="pill-btn" id="sBug">⚠ Report a problem</button><button class="pill-btn" id="sKey">Product key</button><button class="pill-btn" id="sAbout">About GRIT AI Office</button></div>` : ""}
     <label class="switch"><span>🔊 Speak replies out loud</span><input type="checkbox" id="sSpeak" ${s.speak_replies ? "checked" : ""}><span class="k"></span></label>
     <div class="field"><label>Look</label><div id="apPick">${appearancePicker()}</div><span class="hint">Pick Dark, Light or Midnight, then any accent colour.</span></div>
     ${window.Avatar ? `<div class="field"><label>Assistant look</label><div class="avp">${Object.entries(Avatar.STYLES).map(([k, n]) => `<button class="avp-o ${k === (s.avatar_style || "orb") ? "on" : ""}" data-avp="${k}"><canvas></canvas><b>${n}</b></button>`).join("")}</div><span class="hint">Follows your accent colour and moves when the assistant listens, thinks or speaks.</span></div>` : ""}
@@ -1135,7 +1135,7 @@ $("#openSettings").onclick = () => {
   $("#sFolders").onclick = () => openFolders();
   wireAppearance($("#apPick"));
   $("#sSetup").onclick = () => { closeSheet(); window.Setup && Setup.open(); };
-  if (window.Maintain) { $("#sUpd").onclick = () => Maintain.openUpdates(); $("#sDev").onclick = () => Maintain.openDeveloper(); $("#sBug").onclick = () => Maintain.openReport(); $("#sAbout").onclick = () => Maintain.openAbout(); }
+  if (window.Maintain) { $("#sUpd").onclick = () => Maintain.openUpdates(); $("#sDev").onclick = () => Maintain.openDeveloper(); $("#sBug").onclick = () => Maintain.openReport(); $("#sAbout").onclick = () => Maintain.openAbout(); $("#sKey").onclick = () => Maintain.openLicense(); }
   $("#sQuit").onclick = async () => {
     if (!confirm("Quit GRIT AI Office? Scheduled teams stop until you open it again.")) return;
     await api("/api/quit", {}).catch(() => {}); document.body.innerHTML = '<p style="padding:40px;font:15px Inter,system-ui;color:#888">GRIT AI Office has stopped. You can close this window.</p>';

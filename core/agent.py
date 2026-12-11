@@ -1260,6 +1260,10 @@ def _scheduler():
     """Every bot runs once a day at its time. If the Mac was asleep then, it catches up as soon as it wakes (same day)."""
     while True:
         try:
+            from core import license
+            if not license.can_work():  # trial over and no product key: scheduled work waits
+                time.sleep(60)
+                continue
             now = time.localtime()
             today, hhmm = time.strftime("%Y-%m-%d", now), time.strftime("%H:%M", now)
             done = store.load("schedule_done", {})

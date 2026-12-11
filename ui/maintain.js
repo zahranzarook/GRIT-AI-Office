@@ -113,13 +113,45 @@
     };
   }
 
+  /* ── Product key ── */
+  const licLine = (L) => !L ? "" : L.state === "active" ? `Licensed${L.name ? " to " + esc(L.name) : ""} · ${esc(L.edition)}${L.expires ? " until " + esc(L.expires) : ""}`
+    : L.state === "trial" ? `Free trial · ${L.days_left} day${L.days_left === 1 ? "" : "s"} left` : "Trial ended · add your product key";
+  async function openLicense() {
+    let L = null;
+    try { L = await api("/api/license"); } catch (e) { return toast(e.message); }
+    const active = L.state === "active";
+    openSheet(`<h2>Product key</h2><div class="sub">${licLine(L)}</div>
+      ${L.message ? `<div class="mt-card warn"><b>${esc(L.message)}</b></div>` : ""}
+      ${active ? `<div class="mt-card"><b>GRIT AI Office is activated</b>
+          <span class="hint">${esc(L.edition)} key ${esc(L.key_hint || "")} · works with versions up to ${L.max_major}.x${L.expires ? " · until " + esc(L.expires) : " · no end date"}</span>
+          ${L.email ? `<span class="hint">${esc(L.email)}</span>` : ""}
+          <div class="sheet-actions"><button class="pill-btn" id="lcRemove">Remove the key from this computer</button></div></div>`
+        : `<div class="mt-card"><b>${L.state === "trial" ? "Enjoy the free trial" : "Your free trial has ended"}</b>
+          <span class="hint">${L.state === "trial" ? `Everything works for ${L.trial_days} days. Add your product key any time to keep going after that.` : "Add your product key to keep your team working. Your agents, files and settings are all still here."}</span></div>
+        <div class="field"><label>Product key</label><textarea id="lcKey" rows="3" placeholder="GRIT-XXXXX-XXXXX-…" spellcheck="false" style="font-family:ui-monospace,Menlo,monospace;font-size:12px"></textarea></div>
+        <div class="two"><div class="field"><label>Your name (optional)</label><input id="lcName" value="${esc(L.name || "")}"></div>
+          <div class="field"><label>Email (optional)</label><input id="lcMail" type="email" value="${esc(L.email || "")}"></div></div>
+        <span class="hint">Your key came in your purchase email. Paste the whole key, from GRIT- to the end. Checking it happens on this computer; nothing is sent.</span>
+        <div class="sheet-actions"><a class="pill-btn" href="https://grittech.io" target="_blank" rel="noopener">Get a key</a><button class="pill-btn accent" id="lcGo">Activate</button></div>`}`);
+    if ($("#lcGo")) $("#lcGo").onclick = async () => {
+      try { await api("/api/license/activate", { key: $("#lcKey").value, name: $("#lcName").value, email: $("#lcMail").value }); toast("Activated. Thank you!"); document.querySelector(".mt-bar.lic")?.remove(); openLicense(); }
+      catch (e) { toast(e.message.slice(0, 120)); }
+    };
+    if ($("#lcRemove")) $("#lcRemove").onclick = async (ev) => {
+      const b = ev.currentTarget;
+      if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Sure? Remove the key"; return; }
+      await api("/api/license/remove", {}); openLicense();
+    };
+  }
+
   /* ── About ── */
   async function openAbout() {
     try { await get(false); } catch (e) {}
     const v = M ? M.version : "", mode = M && M.mode === "custom" ? "Custom mode" : "Standard mode";
     const mail = (M && M.support_email) || "hello@grittech.io";
+    const L = await api("/api/license").catch(() => null);
     openSheet(`<div class="ab-head"><img src="/ui/grit-logo.png" alt="GRIT · Building what's next"></div>
-      <div class="ab-app"><img src="/ui/logo-g.png" alt=""><div><b>GRIT AI Office</b><span>Version ${esc(v)} · ${mode}</span></div></div>
+      <div class="ab-app"><img src="/ui/logo-g.png" alt=""><div><b>GRIT AI Office</b><span>Version ${esc(v)} · ${mode}</span>${L ? `<span><a href="#" id="abLic">${licLine(L)}</a></span>` : ""}</div></div>
       <p class="ab-line">Your own AI agents, local. A team of AI people that research, write, make spreadsheets and turn ideas into videos, using an AI model that runs on this computer.</p>
       <div class="ab-links">
         <a href="https://grittech.io" target="_blank" rel="noopener"><span>Website</span><b>grittech.io</b></a>
@@ -127,27 +159,30 @@
         <a href="https://github.com/zahranzarook/grit-ai-office-releases/releases" target="_blank" rel="noopener"><span>Downloads and what's new</span><b>All versions</b></a>
       </div>
       <div class="sheet-actions"><button class="pill-btn" id="abUpd">Check for updates</button><button class="pill-btn" id="abBug">Report a problem</button></div>
-      <p class="ab-small">Made by GRIT Technologies FZE LLC, UAE. © ${new Date().getFullYear()} GRIT Technologies FZE LLC. All rights reserved.<br>
-      Built with open-source software, including Python, Node.js, Remotion and FFmpeg. AI models run through Ollama.</p>`);
+      <p class="ab-small">Made by GRIT Technologies FZE LLC, UAE. © ${new Date().getFullYear()} GRIT Technologies FZE LLC. All rights reserved.</p>`);
     $("#abUpd").onclick = () => openUpdates(true);
+    if ($("#abLic")) $("#abLic").onclick = (e) => { e.preventDefault(); openLicense(); };
     $("#abBug").onclick = () => openReport();
   }
 
   /* ── a slim bar when something needs the owner's attention ── */
   async function notify() {
     try { await get(false); } catch (e) { return; }
-    let text = "", go = null;
-    if (M.mode === "custom" && M.failed && !M.running_custom) { text = "Your custom copy didn't start, so the official version is open."; go = openDeveloper; }
+    let text = "", go = null, cls = "";
+    const L = await api("/api/license").catch(() => null);
+    if (L && L.state !== "active" && L.state !== "trial") { text = "Your free trial has ended. Add your product key to keep working."; go = openLicense; cls = "lic"; }
+    else if (L && L.state === "trial" && L.days_left <= 3) { text = "Free trial: " + L.days_left + " day" + (L.days_left === 1 ? "" : "s") + " left."; go = openLicense; cls = "lic"; }
+    else if (M.mode === "custom" && M.failed && !M.running_custom) { text = "Your custom copy didn't start, so the official version is open."; go = openDeveloper; }
     else if (M.update.available && M.mode !== "custom") { text = "Version " + M.update.version + " is available."; go = () => openUpdates(false); }
     if (!text) return;
     const bar = document.createElement("div");
-    bar.className = "mt-bar";
+    bar.className = "mt-bar " + cls;
     bar.innerHTML = `<span>${esc(text)}</span><button class="pill-btn accent">See</button><button class="mt-x" aria-label="Close">✕</button>`;
     bar.querySelector(".accent").onclick = () => { bar.remove(); go(); };
     bar.querySelector(".mt-x").onclick = () => bar.remove();
     document.body.appendChild(bar);
   }
 
-  window.Maintain = { openUpdates, openDeveloper, openReport, openAbout, notify };
+  window.Maintain = { openUpdates, openDeveloper, openReport, openAbout, openLicense, notify };
   setTimeout(notify, 4000);  // after the update check had a moment to run
 })();

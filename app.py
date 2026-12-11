@@ -32,6 +32,9 @@ def has_module(name):
         return False
 
 
+WORK_ROUTES = {"/api/chat", "/api/bots/run", "/api/departments/run", "/api/meeting", "/api/polish", "/api/hire/design"}
+
+
 def public_state():
     s = store.settings()
     return {
@@ -171,6 +174,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(models.advice(fresh=query.get("fresh", ["0"])[0] == "1"))
         elif path == "/api/folders":  # folder access: mode + the office's folders
             self.send_json({"mode": permissions.mode(), "folders": permissions.folders()})
+        elif path == "/api/license":  # product key: trial, active, or ended
+            from core import license
+            self.send_json(license.status())
         elif path == "/api/maintain":  # version, Standard/Custom mode, updates, the owner's AI agents
             from core import maintain
             if query.get("check", ["0"])[0] == "1":
@@ -201,6 +207,19 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": str(e)}, 400)
 
     def route_post(self, path, data):
+        if path in WORK_ROUTES:  # product key: the trial has ended and there's no key yet
+            from core import license
+            if not license.can_work():
+                return self.send_json({"error": license.blocked_message(), "license": True}, 402)
+        if path == "/api/license/activate":
+            from core import license
+            try:
+                return self.send_json(license.activate(data.get("key", ""), data.get("name", ""), data.get("email", "")))
+            except ValueError as e:
+                return self.send_json({"error": str(e)}, 400)
+        if path == "/api/license/remove":
+            from core import license
+            return self.send_json(license.deactivate())
         if path == "/api/chat":
             text = (data.get("text") or "").strip()
             if not text:

@@ -192,3 +192,5 @@ html[data-mode] .logo,.su-brand .logo{background:none!important;border:0!importa
 .ab-links a+a{border-top:1px solid var(--mt-edge,rgba(255,255,255,.08))}.ab-links a span{color:var(--mt-ink-soft,#9aa09a)}
 .ab-links a:hover b{color:var(--mt-accent)}.ab-links b{font-weight:500}
 .ab-small{font-size:11px;line-height:1.55;color:var(--mt-ink-soft,#9aa09a);margin:12px 0 0}
+.ab-app span{display:block}.ab-app a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+a.pill-btn{text-decoration:none}

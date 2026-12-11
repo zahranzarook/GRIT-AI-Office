@@ -1,1 +1,1 @@
-New GRIT logo and an About page (Settings › About GRIT AI Office). A flat, lighter look that is quicker to draw. The Mac app now runs natively on Apple-chip Macs with no Intel/Rosetta prompt. "Checking this computer" in setup is fast and can't get stuck. The app is called GRIT AI Office everywhere.
+Product keys: every new office starts with a 14-day free trial. Add your product key any time in Settings › Product key (it's checked on your computer; nothing is sent). Beta testers get a beta key with their invite. The About page is simpler.
