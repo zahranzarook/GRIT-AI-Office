@@ -1,1 +1,1 @@
-First release: departments and teams, idea-to-video, brand and video-look guide, setup screens, updates, Developer mode (connect your own AI agent) and Report a problem.
+New GRIT logo and an About page (Settings › About GRIT AI Office). A flat, lighter look that is quicker to draw. The Mac app now runs natively on Apple-chip Macs with no Intel/Rosetta prompt. "Checking this computer" in setup is fast and can't get stuck. The app is called GRIT AI Office everywhere.

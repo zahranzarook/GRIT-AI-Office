@@ -39,7 +39,7 @@
 
   function frame(body, opts = {}) {
     el().innerHTML = `<div class="su-card">
-      <div class="su-head"><div class="su-brand"><span class="logo"><i></i></span><b>GRIT AI Office</b></div>
+      <div class="su-head"><div class="su-brand"><span class="logo"><img src="/ui/logo-g.png" alt=""></span><b>GRIT AI Office</b></div>
         ${step ? `<button class="su-skip" id="suSkip">Skip setup</button>` : ""}</div>
       <div class="su-steps">${STEPS.map((n, i) => `<span class="${i === step ? "on" : i < step ? "done" : ""}"></span>`).join("")}</div>
       <div class="su-body">${body}</div>

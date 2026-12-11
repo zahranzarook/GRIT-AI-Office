@@ -113,6 +113,26 @@
     };
   }
 
+  /* ── About ── */
+  async function openAbout() {
+    try { await get(false); } catch (e) {}
+    const v = M ? M.version : "", mode = M && M.mode === "custom" ? "Custom mode" : "Standard mode";
+    const mail = (M && M.support_email) || "hello@grittech.io";
+    openSheet(`<div class="ab-head"><img src="/ui/grit-logo.png" alt="GRIT · Building what's next"></div>
+      <div class="ab-app"><img src="/ui/logo-g.png" alt=""><div><b>GRIT AI Office</b><span>Version ${esc(v)} · ${mode}</span></div></div>
+      <p class="ab-line">Your own AI agents, local. A team of AI people that research, write, make spreadsheets and turn ideas into videos, using an AI model that runs on this computer.</p>
+      <div class="ab-links">
+        <a href="https://grittech.io" target="_blank" rel="noopener"><span>Website</span><b>grittech.io</b></a>
+        <a href="mailto:${esc(mail)}"><span>Support</span><b>${esc(mail)}</b></a>
+        <a href="https://github.com/zahranzarook/grit-ai-office-releases/releases" target="_blank" rel="noopener"><span>Downloads and what's new</span><b>All versions</b></a>
+      </div>
+      <div class="sheet-actions"><button class="pill-btn" id="abUpd">Check for updates</button><button class="pill-btn" id="abBug">Report a problem</button></div>
+      <p class="ab-small">Made by GRIT Technologies FZE LLC, UAE. © ${new Date().getFullYear()} GRIT Technologies FZE LLC. All rights reserved.<br>
+      Built with open-source software, including Python, Node.js, Remotion and FFmpeg. AI models run through Ollama.</p>`);
+    $("#abUpd").onclick = () => openUpdates(true);
+    $("#abBug").onclick = () => openReport();
+  }
+
   /* ── a slim bar when something needs the owner's attention ── */
   async function notify() {
     try { await get(false); } catch (e) { return; }
@@ -128,6 +148,6 @@
     document.body.appendChild(bar);
   }
 
-  window.Maintain = { openUpdates, openDeveloper, openReport, notify };
+  window.Maintain = { openUpdates, openDeveloper, openReport, openAbout, notify };
   setTimeout(notify, 4000);  // after the update check had a moment to run
 })();
