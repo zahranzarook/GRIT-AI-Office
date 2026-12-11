@@ -602,6 +602,11 @@ VIDEO_STYLES = [  # id, name, what it looks like, best for
     ("matte", "Clean motion", "Calm, premium motion graphics with photos, numbers and icons.", "Tips, facts, explainers"),
     ("captions", "Bold captions", "Huge word-by-word captions with punch words. Fast and loud.", "Opinions, news, hot takes"),
     ("anim", "Animated cartoon", "Animates whatever the script is about: people, couples, kids, pets and animals, in the place the story happens.", "Funny stories, couples, pets, kids, any idea"),
+    ("stick", "Stick Figure Story", "Hand-drawn stick figures act out every line on paper, with doodled icons and handwritten words.", "Explainers, life lessons, money, psychology"),
+    ("clay", "Clay 3D", "A soft 3D clay world: chunky 3D icons and lettering floating on a pastel stage.", "Tips, facts, kids, friendly brands"),
+    ("board", "Whiteboard Explainer", "A marker draws each idea on a whiteboard as it's said.", "Teaching, how things work, business explainers"),
+    ("kinetic", "Kinetic Type", "Big bold words slam in on the beat over bright colour blocks. Works even with the sound off.", "Motivation, quotes, hot takes, lists"),
+    ("chat", "Text Message Story", "The story plays out as a phone text chat, with typing dots and a voice for each person.", "Drama, relationships, funny conversations"),
     ("toon", "Comedy cast", "A ready-made cartoon cast on a comedy stage, podcast set or at home.", "Stand-up bits and podcast-style jokes"),
     ("shapes", "Playful shapes", "Cute flat cartoon characters with faces and speech bubbles.", "Life lessons, feelings, simple stories"),
     ("saga", "Cinematic story", "Black and gold, cinematic camera moves; keeps who it's about secret until the reveal.", "True stories, history, biographies (2-3 min)"),
@@ -609,7 +614,7 @@ VIDEO_STYLES = [  # id, name, what it looks like, best for
     ("grit", "Dark tech", "Dark matte, embossed surfaces with one accent colour.", "Tech, business, product updates"),
     ("build", "Tech explainer", "Real-software visuals: apps, code, chats and diagrams building up step by step.", "Software, AI tools, tutorials"),
 ]
-STYLE_PROFILE = {"toon": "dcc", "anim": "anim", "saga": "legendopedia", "grit": "grittech", "build": "buildai"}
+STYLE_PROFILE = {"toon": "dcc", "anim": "anim", "saga": "legendopedia", "grit": "grittech", "build": "buildai", "chat": "chat"}
 LEGACY_STYLE = {"legendopedia": "saga", "dcc": "toon", "grittech": "grit", "buildai": "build"}  # brands made before looks existed
 
 

@@ -25,6 +25,7 @@ import { BuildBackground, BuildBody, BuildCaptions, BuildScene, BuildTracker } f
 import { ToonEpisode, ToonInfo, ToonLine } from './styles/Toon';
 import { SagaEpisode, SagaG, SagaScene } from './styles/Saga';
 import { AnimEpisode, AnimInfo, AnimLine } from './styles/Anim';
+import { StoryBeat, StoryEpisode, StoryInfo, StoryLine, StoryLook } from './styles/Story';
 import { GEN, GEN_SLUG } from './gen';
 import { GenBoundary, GenProps, imageLookup } from './genkit';
 import ep from './episode.json';
@@ -32,8 +33,8 @@ import tj from './voice.timings.json';
 
 export type Kind = 'image' | 'big' | 'date' | 'icon' | 'count' | 'keys' | 'switch' | 'quote' | 'dots' | 'person' | 'cta'
   | 'say' | 'punch' | 'duo' | 'solo' | 'together' | 'versus' | 'object' | 'text'
-  | 'prop' | 'crowd' | 'timeline' | 'headline' | 'erase' | 'spark' | 'journey' | 'rise' | 'grit' | 'legend' | 'build' | 'toon' | 'saga' | 'anim';
-export type Style = 'matte' | 'captions' | 'shapes' | 'grit' | 'legend' | 'build' | 'toon' | 'saga' | 'anim';
+  | 'prop' | 'crowd' | 'timeline' | 'headline' | 'erase' | 'spark' | 'journey' | 'rise' | 'grit' | 'legend' | 'build' | 'toon' | 'saga' | 'anim' | 'story';
+export type Style = 'matte' | 'captions' | 'shapes' | 'grit' | 'legend' | 'build' | 'toon' | 'saga' | 'anim' | StoryLook;
 export type AutoScene = CutDef & {
   kind: Kind; title?: string[]; accent?: string[]; key?: string;           // key = phrase in the sentence where the main motion lands
   image?: string; grade?: 'matte' | 'mono'; focus?: string; illustration?: boolean; orientation?: 'portrait' | 'landscape' | 'square';
@@ -42,13 +43,13 @@ export type AutoScene = CutDef & {
   wipe?: boolean; style?: Style; left?: Char; right?: Char; prop?: string; bg?: number;
   mark?: string; count?: number; highlight?: number; win?: 'left' | 'right'; points?: { label: string; sub?: string }[];
   headline?: string; masthead?: string; stamp?: string; text?: string; fromPlace?: string; toPlace?: string; grit?: GritScene; legend?: LegendScene; build?: BuildScene;
-  saga?: SagaG;
+  saga?: SagaG; story?: StoryBeat;
   toon?: { who: string; emo: string; gesture: string; laugh: boolean; shot: 'wide' | 'close'; cta: boolean };
   anim?: { set: string; who: string[]; talker: string; emo: string; action: string; prop: string; fx: string; shot: 'wide' | 'close'; cta: boolean };
 };
 type Episode = { slug: string; title: string; voice: string; accent: string; style?: Style; scenes: AutoScene[];
   look?: { bg: string; ink: string; sub: string; accent: string; font: string }; images?: { name: string; src: string }[]; brand?: string;
-  imageFor?: Record<string, string>; noImage?: string[]; track?: string[]; toon?: ToonInfo | null; anim?: AnimInfo | null };
+  imageFor?: Record<string, string>; noImage?: string[]; track?: string[]; toon?: ToonInfo | null; anim?: AnimInfo | null; story?: StoryInfo | null };
 const E = ep as unknown as Episode;
 const ACCENT = E.accent || '#B5471F';
 
@@ -241,7 +242,7 @@ const IN_BY_KIND: Record<Kind, InFx[]> = {
   build: ['zoomIn', 'slideUp', 'zoomIn', 'slideLeft', 'rise'],
   toon: ['rise'],
   anim: ['rise'],
-  saga: ['rise'],
+  saga: ['rise'], story: ['rise'],
 };
 const FX: { inFx: InFx; outFx: OutFx }[] = (() => {
   const ins: InFx[] = [];
@@ -525,6 +526,20 @@ const AnimRoot: React.FC = () => (
   </AbsoluteFill>
 );
 
+// Story looks (stick figures, clay 3D, whiteboard, kinetic type, text messages): drawn, one scene per line (core/story.py)
+const STORY_LOOKS = ['stick', 'clay', 'board', 'kinetic', 'chat'];
+const STORY_LINES: StoryLine[] = E.scenes.filter((sc) => sc.kind === 'story' && sc.story).map((sc) => {
+  const S = scene(sc.id);
+  return { i: sc.s, say: (tj as any).sentences[sc.s]?.say ?? '', sf: TT.sf(sc.s), ef: TT.ef(sc.s), from: S.from, to: S.from + S.dur, ...sc.story! };
+});
+const StoryRoot: React.FC = () => (
+  <AbsoluteFill>
+    <StoryEpisode look={E.style as StoryLook} lines={STORY_LINES} words={WORDS} accent={ACCENT}
+      info={E.story ?? { look: E.style as StoryLook, title: E.title, people: [], me: '' }} />
+    <Voice file={E.voice} />
+  </AbsoluteFill>
+);
+
 // Cinematic stories: scenes with their own camera, captions, music and sounds
 const SAGA_SCENES: SagaScene[] = E.scenes.filter((sc) => sc.kind === 'saga' && sc.saga).map((sc) => {
   const S = scene(sc.id);
@@ -548,6 +563,7 @@ export const AutoEpisode: React.FC = () => {
   if (E.style === 'toon') return <FitFrame><ToonRoot /></FitFrame>;
   if (E.style === 'anim') return <FitFrame><AnimRoot /></FitFrame>;
   if (E.style === 'saga') return <FitFrame><SagaRoot /></FitFrame>;
+  if (STORY_LOOKS.includes(E.style as string)) return <FitFrame><StoryRoot /></FitFrame>;
   if (LAND) return E.style === 'build' ? <BuildLand /> : <LandEpisode />;
   return <FitFrame><VerticalEpisode /></FitFrame>;
 };

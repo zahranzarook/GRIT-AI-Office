@@ -740,6 +740,11 @@ function styleThumb(id, c) {
     legend: `<i class="st-legend">FOLLOW<br><u>THE STORY</u></i>`,
     grit: `<i class="st-grit">Fix your<br><u style="color:${col || "#A6FF4D"}">website</u></i>`,
     build: `<i class="st-build">❯ npm run ship<br><u style="color:${col || "#7FD49B"}">✓ deployed</u></i>`,
+    stick: `<i class="st-stickh">always broke?</i><svg class="st-stickf" viewBox="-60 -270 120 280"><g fill="none" stroke="#222" stroke-width="8" stroke-linecap="round"><circle cy="-222" r="40" fill="#fbf7ee"/><path d="M0 0V-175M0-150L-55-200M0-150L55-200M0 0L-30 85M0 0L30 85"/></g></svg>`,
+    clay: `<i class="st-clayh" style="color:${col || "#FF8A5B"}">Save first</i><i class="st-claybean"></i><i class="st-claystage"></i>`,
+    board: `<i class="st-boardh">How it works<u style="background:${col || "#2563EB"}"></u></i><i class="st-boardb">💡</i>`,
+    kinetic: `<i class="st-kin">STOP<br><u style="background:${col || "#FFD23F"}">WAITING</u><br>START</i>`,
+    chat: `<i class="st-chat"><b class="in">you up?</b><b class="out" style="background:${col || "#0A84FF"}">who is this</b><b class="in">…</b></i>`,
   };
   const bg = c && c.bg ? `background:${c.bg}` : "";
   return `<span class="st-thumb st-${base}" style="${bg}">${T[base] || T.matte}</span>`;

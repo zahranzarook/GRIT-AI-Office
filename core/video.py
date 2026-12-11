@@ -20,7 +20,7 @@ import sys
 import tempfile
 import time
 
-from . import gemini, llm, store, tools
+from . import gemini, llm, store, story, tools
 
 LEG_ROOT = os.path.join(os.path.expanduser("~"), "MyAIWorkspace", "Legendopedia")
 # The video maker ships inside the app (video-engine/); its packages download on the first video.
@@ -672,8 +672,16 @@ def make_voice(slug, audio, stories_path, step, voice=None):
         checks = [l.strip() for l in out.splitlines() if "CHECK" in l]
     else:
         step("No voice-over found: recording one with a free AI voice")
-        _run([py, "scripts/tts.py", stories_path, "--engine", "edge", "--voice", voice or VOICE, "--speed", "1.0", "--only", slug],
-             label="AI voice", timeout=600)
+        try:
+            out = _run([py, "scripts/tts.py", stories_path, "--engine", "edge", "--voice", voice or VOICE, "--speed", "1.0", "--only", slug],
+                       label="AI voice", timeout=900)
+        except Exception as e:  # the voice must never stop the video: the computer's own voice, or silent timing
+            step("The AI voice didn't work (%s); using this computer's own voice" % str(e)[:80])
+            out = _run([py, "scripts/tts.py", stories_path, "--engine", "system", "--only", slug], label="computer voice", timeout=900)
+        if "FALLBACK built-in voice" in out:
+            step("The online AI voice wasn't reachable, so this computer's own voice read some lines")
+        if "FALLBACK silent" in out:
+            step("No voice was available for some lines, so they're silent with captions on screen")
         checks = []
     wm = os.path.join(store.DATA_DIR, "vosk-model-small-en-us-0.15")  # the offline speech model the wake word already uses
     if os.path.isdir(wm):  # every word gets its real start and end time, so the captions and cuts land on the spoken word
@@ -1069,6 +1077,7 @@ def plan_local(title, tj, images, step):
 # ── video styles: one editor, a switch ──
 STYLES = ("matte", "captions", "shapes")
 STYLE_NAMES = {k: n for k, n, _, _ in store.VIDEO_STYLES}
+STORY_LOOKS = ("stick", "clay", "board", "kinetic", "chat")  # core/story.py: drawn looks, no pictures needed
 STYLE_KINDS = {"matte": KINDS, "captions": ["say", "punch", "image", "cta"],
                "shapes": ["duo", "solo", "together", "versus", "object", "text", "cta"]}
 STYLE_DEFAULT_KIND = {"matte": "big", "captions": "say", "shapes": "solo"}
@@ -1860,7 +1869,7 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
     from . import images as image_maker
     if own:
         step("Using only the pictures in the folder (no internet search): %d" % len(images))
-    elif LOOK not in ("build", "toon", "anim") and image_maker.prompts_path(folder) and \
+    elif LOOK not in ("build", "toon", "anim") + STORY_LOOKS and image_maker.prompts_path(folder) and \
             any(not image_maker.have(folder, r[0]) for r in sum(image_maker.read_prompts(folder), [])):
         try:  # pictures still missing: find them as free stock photos (real people from Wikimedia Commons)
             look = requested_style(folder, style)
@@ -1905,6 +1914,9 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
         from . import anim
         anim_info, anim_lines = anim.prepare(sents, script_text, step, brand_voice(b))
         sents = anim_lines
+    story_info = {}
+    if LOOK in STORY_LOOKS:  # stick figures, clay 3D, whiteboard, kinetic type, text messages: drawn, no pictures needed
+        story_info, sents = story.prepare(sents, LOOK, brand_voice(b))
     tone = BRAND_TONE.get(store.style_key(b))
     if tone and not audio:  # the brand's narrator: pace and depth
         sents = [dict(x, **{k: v for k, v in tone.items() if k not in x}) for x in sents]
@@ -1942,40 +1954,23 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
         step("Playful shapes is all cartoon, so the photos aren't used in this one")
     vimgs = [] if vstyle == "shapes" else imgs
     use_gemini = store.settings().get("video_planner") == "gemini" and gemini.has_key()
-    if vstyle == "grit":
-        from . import grit
-        accent, scenes = grit.plan(title, tj, vimgs, PROJECT, _env(), step, 3.2 if long else None)
-    elif vstyle == "build":
-        from . import build
-        vimgs = []  # the builder community is explained with software visuals and logos, never stock photos
-        accent, scenes, track = build.plan(title, tj, vimgs, PROJECT, _env(), step, 6.5)
-    elif vstyle == "toon":
-        from . import toon
-        vimgs = []  # the cartoon cast acts everything out: no photos
-        accent, scenes = toon.plan(tj, toon_lines, toon_set)
-    elif vstyle == "anim":
-        from . import anim
-        vimgs = []  # everything is drawn: the cast, the places and the props
-        accent, scenes = anim.plan(tj, anim_lines, anim_info or {"cast": []}, step)
-    elif vstyle == "saga":
-        from . import saga
-        accent, scenes = saga.plan(title, tj, vimgs, PROJECT, step,
-                                   chapter_starts(fmt.get("chapters") or [], tj.get("sentences") or []))
-    elif vstyle == "legend":
-        from . import legend
-        accent, scenes = legend.plan(title, tj, vimgs, PROJECT, _env(), step, 3.2 if long else None)
-    elif vstyle == "matte" and not free:
-        raw = plan(title, tj, vimgs, step) if use_gemini else plan_local(title, tj, vimgs, step)
-    else:
-        raw = plan_styled(vstyle, title, tj, vimgs, step, notes, free)
-    if vstyle not in ("grit", "legend", "build", "toon", "saga", "anim"):
+    try:
+        accent, scenes, raw, track, vimgs = _plan_look(vstyle, free, title, tj, vimgs, step, long, use_gemini, toon_lines, toon_set,
+                                                      anim_lines, anim_info, story_info, notes, fmt)
+    except Exception as e:  # the plan must never stop the video: Kinetic type needs nothing but the words
+        if vstyle == "kinetic":
+            raise
+        step("The %s plan didn't work (%s); making it in Kinetic Type so you still get your video" % (STYLE_NAMES.get(vstyle, vstyle), str(e)[:80]))
+        vstyle, vimgs, track = "kinetic", [], []
+        accent, scenes = story.plan(tj, story_info or {}, "kinetic", PROJECT, step)
+        raw = None
+    if vstyle not in ("grit", "legend", "build", "toon", "saga", "anim") + STORY_LOOKS:
         accent, scenes = validate(raw, tj, vimgs, vstyle)
     llm.unload()  # free Qwen's memory before the render
     chapters = chapter_starts(fmt.get("chapters") or [], tj.get("sentences") or [])
     if chapters and vstyle in ("grit", "legend", "build"):
         apply_chapters(scenes, chapters, vstyle)
     scenes = calm_scenes(scenes, tj, step)
-
     auto = os.path.join(PROJECT, "src", "videos", "auto")
     from . import scenes as scene_designer
     look = reference.look(ref, scene_designer.look_for((b or {}).get("id"), accent))
@@ -1991,12 +1986,14 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
                "track": track if vstyle == "build" else [],
                "toon": {"set": toon_set, "cast": list(dict.fromkeys(x["who"] for x in toon_lines)),
                         "laugh": os.path.isfile(os.path.join(PROJECT, "public", "toon", "laugh.wav"))} if vstyle == "toon" else None,
-               "anim": anim_info if vstyle == "anim" else None},
+               "anim": anim_info if vstyle == "anim" else None,
+               "story": {"look": vstyle, "title": title, "people": story_info.get("people") or [], "me": story_info.get("me") or ""}
+               if vstyle in STORY_LOOKS else None},
               open(os.path.join(auto, "episode.json"), "w"), indent=1, ensure_ascii=False)
     shutil.copy(os.path.join(PROJECT, "out", slug, "voice.timings.json"), os.path.join(auto, "voice.timings.json"))
     designed = []
     try:  # Greenday designs each scene from the style library (drawn scenes stay as the safety net)
-        if vstyle in ("grit", "legend", "build", "toon", "saga", "anim"):  # these brands' looks are fixed by their own scene sets: nothing to design
+        if vstyle in ("grit", "legend", "build", "toon", "saga", "anim") + STORY_LOOKS:  # these brands' looks are fixed by their own scene sets: nothing to design
             raise RuntimeError("brand look")
         ensure_style_library(step)
         designed, design_notes = scene_designer.design(PROJECT, _env(), slug, title, script_text, scenes, tj, gen_images, look,
@@ -2005,7 +2002,7 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
             step(line)
     except Exception as e:
         scene_designer.reset(PROJECT, slug)
-        if vstyle not in ("grit", "legend", "build", "toon", "saga", "anim"):
+        if vstyle not in ("grit", "legend", "build", "toon", "saga", "anim") + STORY_LOOKS:
             step("Scene design skipped (%s); using the drawn scenes" % str(e)[:100])
 
     raw = render(slug, step, tj.get("duration", 60))
@@ -2046,7 +2043,8 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
               "Voice: %s." % ("your voice-over, timed to the script" if audio else ("free AI voices, one per cast member" if vstyle in ("toon", "anim") else "free AI voice (%s); add your own recording to replace it" % (brand_voice(b) or VOICE))),
               "Style: %s%s." % (STYLE_NAMES[vstyle], " (Free mode picked it from the script; mixed scenes: %d)" % sum(1 for x in scenes if x.get("style")) if free else ""),
               ("Images: none used (Playful shapes is all cartoon)." if vstyle == "shapes" and imgs else "Images: %d used." % len(imgs)) if imgs else ("Images: none (this brand is all product mockups and motion graphics)." if vstyle == "build" else
-                  "Images: none (the cartoon cast acts it out)." if vstyle in ("toon", "anim") else "No images in the folder, so it's all motion graphics. Add photos for a stronger video.")]
+                  "Images: none (the cartoon cast acts it out)." if vstyle in ("toon", "anim") else
+                  "Images: none needed (%s is drawn: figures, icons and type)." % STYLE_NAMES[vstyle] if vstyle in STORY_LOOKS else "No images in the folder, so it's all motion graphics. Add photos for a stronger video.")]
     if used_studio:
         report.append("Script: none in the folder, so I used the newest %s script from GRIT Studio." % brand_name())
     if checks:
@@ -2055,3 +2053,39 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
     report += extras
     report.append("Facts: check names, dates and numbers on screen before posting.")
     return "\n".join(report)
+
+
+def _plan_look(vstyle, free, title, tj, vimgs, step, long, use_gemini, toon_lines, toon_set, anim_lines, anim_info, story_info, notes, fmt):
+    """The look's own scene plan. Returns (accent, scenes, raw, track, vimgs); raw is set for the looks validate() finishes."""
+    accent, scenes, raw, track = None, None, None, []
+    if vstyle in STORY_LOOKS:
+        from . import story
+        vimgs = []  # drawn: icons, figures and type
+        accent, scenes = story.plan(tj, story_info, vstyle, PROJECT, step)
+    elif vstyle == "grit":
+        from . import grit
+        accent, scenes = grit.plan(title, tj, vimgs, PROJECT, _env(), step, 3.2 if long else None)
+    elif vstyle == "build":
+        from . import build
+        vimgs = []  # the builder community is explained with software visuals and logos, never stock photos
+        accent, scenes, track = build.plan(title, tj, vimgs, PROJECT, _env(), step, 6.5)
+    elif vstyle == "toon":
+        from . import toon
+        vimgs = []  # the cartoon cast acts everything out: no photos
+        accent, scenes = toon.plan(tj, toon_lines, toon_set)
+    elif vstyle == "anim":
+        from . import anim
+        vimgs = []  # everything is drawn: the cast, the places and the props
+        accent, scenes = anim.plan(tj, anim_lines, anim_info or {"cast": []}, step)
+    elif vstyle == "saga":
+        from . import saga
+        accent, scenes = saga.plan(title, tj, vimgs, PROJECT, step,
+                                   chapter_starts(fmt.get("chapters") or [], tj.get("sentences") or []))
+    elif vstyle == "legend":
+        from . import legend
+        accent, scenes = legend.plan(title, tj, vimgs, PROJECT, _env(), step, 3.2 if long else None)
+    elif vstyle == "matte" and not free:
+        raw = plan(title, tj, vimgs, step) if use_gemini else plan_local(title, tj, vimgs, step)
+    else:
+        raw = plan_styled(vstyle, title, tj, vimgs, step, notes, free)
+    return accent, scenes, raw, track, vimgs

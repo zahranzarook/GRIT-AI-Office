@@ -10,6 +10,10 @@ Engines
   elevenlabs  needs ELEVENLABS_API_KEY; --voice is a voice id (stability .45, similarity .8, style .3)
   edge        Microsoft neural voices via `pip install edge-tts` (needs internet). A sentence may carry its own voice/rate/pitch/gap (cartoon cast dialogue). Sinhala: --voice si-LK-ThiliniNeural (female) or si-LK-SameeraNeural (male)
   espeak      offline, robotic. --voice is the espeak language code (e.g. si for Sinhala)
+  system      the computer's own voice, offline: macOS `say`, Windows speech (SAPI), Linux espeak-ng
+
+A line the chosen engine can't voice (no internet, service down) falls back to the computer's own voice, and if
+there is no voice at all, to silence of the right length, so the video is always made (the captions still show).
 
 Writes  public/voice/<slug>.wav  and  out/<slug>/voice.timings.json  (copy that file into src/videos/<folder>/voice.timings.json).
 Sentences are synthesised one by one so scene timing comes from the real audio, not from estimates.
@@ -27,7 +31,61 @@ SR = 24000
 KDIR = os.environ.get('KOKORO_DIR', os.path.expanduser('~/.cache/kokoro'))
 kokoro = None
 
+EDGE = {'down': False}
+FALLBACK = {'system': 0, 'silent': 0}
+NET_ERRORS = ('ClientConnector', 'getaddrinfo', 'Name or service', 'nodename', 'Network is unreachable', 'timed out',
+              'Cannot connect', 'Connection refused', 'Temporary failure', 'SSL', 'ProxyError')
+
+
+def synth_system(text, path):
+    """The computer's own voice (no internet). Returns False if there is none."""
+    try:
+        if sys.platform == 'darwin':
+            aiff = path + '.aiff'
+            subprocess.run(['say', '-r', '185', '-o', aiff, text], check=True, timeout=120)
+            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', aiff, '-ac', '1', '-ar', str(SR), path], check=True); os.remove(aiff)
+            return True
+        if os.name == 'nt':
+            ps = ('Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; '
+                  '$s.Rate = 1; $s.SetOutputToWaveFile($env:TTS_OUT); $s.Speak($env:TTS_TEXT); $s.Dispose()')
+            subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', ps], check=True, timeout=120,
+                           env=dict(os.environ, TTS_OUT=path, TTS_TEXT=text), creationflags=0x08000000)
+            return os.path.exists(path) and os.path.getsize(path) > 1000
+        for exe in ('espeak-ng', 'espeak'):
+            try:
+                subprocess.run([exe, '-s', '165', '-w', path, text], check=True, timeout=120)
+                return True
+            except FileNotFoundError:
+                continue
+    except Exception as e:
+        print(f'computer voice failed: {str(e)[:120]}', flush=True)
+    return False
+
+
+def synth_silence(text, path):
+    """No voice at all: silence as long as the line would take to say, so the timing and captions still work."""
+    words = max(1, len(text.split()))
+    sf.write(path, np.zeros(int((0.5 + words / 2.6) * SR), dtype=np.float32), SR)
+
+
 def synth(text, path, voice=None, speed=None, pitch=None):
+    """Voice one line. Never fails: chosen engine → the computer's own voice → silence."""
+    if a.engine != 'system' and not (a.engine == 'edge' and EDGE['down']):
+        try:
+            return synth_engine(text, path, voice, speed, pitch)
+        except Exception as e:
+            msg = f'{type(e).__name__}: {e}'
+            if a.engine == 'edge' and any(k in msg for k in NET_ERRORS):
+                EDGE['down'] = True  # offline: don't wait on the voice service for every line
+            print(f'{a.engine} voice failed ({msg[:120]}); using the computer\'s own voice', flush=True)
+    if synth_system(text, path):
+        FALLBACK['system'] += 1
+        return
+    FALLBACK['silent'] += 1
+    synth_silence(text, path)
+
+
+def synth_engine(text, path, voice=None, speed=None, pitch=None):
     global kokoro
     if a.engine == 'kokoro':
         if kokoro is None:
@@ -44,7 +102,7 @@ def synth(text, path, voice=None, speed=None, pitch=None):
         want = voice or a.voice or 'si-LK-ThiliniNeural'
         # Microsoft's free voice service sometimes refuses requests for a while (NoAudioReceived): wait and try again,
         # then try the plain version of the same voice (e.g. AndrewMultilingual -> Andrew) before giving up
-        tries = [(want, 0), (want, 3), (want, 8), (want, 20), (want, 45)]
+        tries = [(want, 0), (want, 3), (want, 8), (want, 15)]
         if 'Multilingual' in want:
             tries.append((want.replace('Multilingual', ''), 5))
         last = None
@@ -59,6 +117,8 @@ def synth(text, path, voice=None, speed=None, pitch=None):
                     break
             except Exception as e:
                 last = e
+                if any(k in f'{type(e).__name__}: {e}' for k in NET_ERRORS):
+                    break  # no internet: retrying won't help
         if last is not None:
             raise last
         time.sleep(0.4)  # don't fire lines at the service back to back
@@ -81,8 +141,9 @@ for slug, st in json.load(open(a.stories)).items():
             p = d + '/a.wav'; synth(s['say'], p, s.get('voice'), s.get('rate'), s.get('pitch')); x, sr = sf.read(p)
         if x.ndim > 1: x = x.mean(1)
         if sr != SR: x = resample_poly(x, SR, sr)
-        x = x.astype(np.float32); x = x / max(1e-6, np.max(np.abs(x))) * 0.85
-        idx = np.where(np.abs(x) > 0.01)[0]; x = x[max(0, idx[0] - int(0.02 * SR)): idx[-1] + int(0.05 * SR)]   # trim edge silence
+        x = x.astype(np.float32); x = x / max(1e-6, np.max(np.abs(x))) * 0.85 if np.max(np.abs(x)) > 1e-4 else x
+        idx = np.where(np.abs(x) > 0.01)[0]
+        if len(idx): x = x[max(0, idx[0] - int(0.02 * SR)): idx[-1] + int(0.05 * SR)]   # trim edge silence (a silent line stays as it is)
         dur = len(x) / SR
         timings.append({'i': i, 'beat': s['beat'], 'say': s.get('show', s['say']), 'start': round(t, 3), 'end': round(t + dur, 3),
                         **({'who': s['who']} if s.get('who') else {})})
@@ -98,3 +159,7 @@ for slug, st in json.load(open(a.stories)).items():
     dur = len(audio) / SR
     flag = '' if a.min <= dur <= a.max else f'   <-- OUTSIDE {a.min}-{a.max}s: rewrite/trim the script or change speed'
     print(f'{slug}: {dur:.1f}s, {words} words, {len(sents)} sentences, frames={int(np.ceil(dur * 30)) + 15}{flag}')
+    if FALLBACK['system']:
+        print(f'FALLBACK built-in voice for {FALLBACK["system"]} line(s)', flush=True)
+    if FALLBACK['silent']:
+        print(f'FALLBACK silent for {FALLBACK["silent"]} line(s)', flush=True)

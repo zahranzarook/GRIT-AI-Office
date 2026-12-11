@@ -340,6 +340,11 @@ BRAND_SHAPES = {
             "house and make a living.' Lines of 4-16 words, fast back-and-forth, the punchline lands last. No stage directions, "
             "sound effects, emojis or brackets in the lines. Roast only what public figures really said or did; never invent "
             "quotes from real people."),
+    "chat": ("Length follows the story: usually 30 seconds to 2 minutes (60-250 words). A story told as a TEXT-MESSAGE "
+             "conversation between two people (friends, a couple, a boss and an employee, a parent and a kid...). Write the "
+             "VOICE-OVER as messages that each start with the sender's first name in capitals and a colon (e.g. 'SARA:', 'MIKE:'), "
+             "short like real texts (2-16 words), with a hook in the first message, rising drama or comedy, and a twist in the "
+             "last few messages. No narrator, no emojis, no stage directions. Original people only, never real ones."),
     "anim": ("Length follows the story: usually 30 seconds to 2 minutes (80-300 words). A short animated cartoon about exactly "
              "what the idea is (a couple, a family, kids, a pet, animals, people at work...). Write the VOICE-OVER as lines that "
              "each start with a speaker in capitals and a colon: the characters' names (e.g. 'MIA:', 'TOM:', 'CAT:') for "
@@ -458,6 +463,8 @@ def _writing_rules(b, name):
     bid = store.style_key(b)
     if bid == "anim":
         r = r.replace("- It is heard once,", "- It is a cartoon's lines (NAME: line, or NARRATOR: line). It is heard once,")
+    elif bid == "chat":
+        r = r.replace("- It is heard once,", "- It is a text-message chat between two people (NAME: message). It is heard once,")
     elif bid == "dcc":
         r = (r.replace("ONE idea for the whole reel, told as a clear line from start to finish.",
                        "ONE joke idea for the whole piece, built from setup to punchline.")
@@ -499,7 +506,7 @@ def reel_files_prompt(text, b, research, style, fmt=None):
         head += ("THIS IS A LONG VIDEO, NOT A REEL: the viewer chose to watch, so give real depth (context, stakes, details, "
                  "turning points), but every sentence must still be clear on one listen. Spoken chapter transitions are good "
                  "('So how did it start?', 'But that was only the beginning.').\n\n")
-    n_pics = (0 if store.style_key(b) in ("buildai", "dcc", "anim") else max(4, min(14, int(m * 1.2))) if store.style_key(b) == "grittech"
+    n_pics = (0 if store.style_key(b) in ("buildai", "dcc", "anim", "chat") else max(4, min(14, int(m * 1.2))) if store.style_key(b) == "grittech"
               else max(12, min(45, int(m * 6))) if store.style_key(b) == "legendopedia"
               else max(8, min(45, int(m * 3.5)))) if long else 0
     out = head + (
@@ -527,6 +534,9 @@ def reel_files_prompt(text, b, research, style, fmt=None):
            "colon (the characters' names, or NARRATOR:), exactly as in LENGTH & SHAPE. The \"pictures\" list below is EMPTY []: "
            "the characters, places and objects are all drawn.)\n"
            if store.style_key(b) == "anim" else
+           "(For this look the VOICE-OVER is a text-message chat: every line starts with the sender's name in capitals and a "
+           "colon, exactly as in LENGTH & SHAPE. The \"pictures\" list below is EMPTY []: the chat is the picture.)\n"
+           if store.style_key(b) == "chat" else
            "(For this brand the pictures are the story's moments: places, battles, journeys, objects, crowds, era scenes "
            "and maps, each keyed to a word spoken in that moment. The legend's own photo only ONCE, as {\"keyword\": "
            "\"<surname as spoken>\", \"person\": \"<Full Name>\"}: it is shown at the reveal, when the name is first said.)\n"
