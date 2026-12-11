@@ -359,7 +359,7 @@ def persona(name):
 
 def chat_reply(text, step):
     step("Thinking")
-    name = store.settings().get("assistant_name", "Nova")
+    name = store.settings().get("assistant_name", "GRIT AI")
     sys = persona(name) + "\n" + llm.language_rule(text)
     hist = [{"role": h["role"], "content": h["content"]} for h in STATE["history"][-10:] if h["role"] in ("user", "assistant")
             and not re.search(r"\bOpenAI\b|ChatGPT for Business|terms of service", h["content"])]  # drop off-character answers

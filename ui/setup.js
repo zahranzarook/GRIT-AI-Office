@@ -66,9 +66,17 @@
 
   // 1 ─ the AI engine and model
   async function engine() {
-    frame(`<h2>The AI engine</h2><p class="su-lead">Checking this computer…</p>${bar(10)}`, { block: true });
-    await refresh();
-    adv = await api("/api/system?fresh=1").catch(() => null);
+    frame(`<h2>The AI engine</h2><p class="su-lead">Checking this computer…</p><div class="su-bar busy"><i></i></div>`, { block: true });
+    const limit = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
+    const [, scan] = await Promise.all([refresh(), limit(api("/api/system?fresh=1").catch(() => null), 15000)]);
+    adv = scan || adv;
+    if (step !== 1) return;
+    if (!st) {
+      frame(`<h2>The AI engine</h2><div class="su-box"><b>Couldn't check this computer</b><p class="su-err">The office didn't answer. Press Try again.</p>
+        <div class="su-row"><button class="pill-btn accent" id="suCheck">Try again</button></div></div>`, { block: true });
+      $s("#suCheck").onclick = () => engine();
+      return;
+    }
     const o = st.ollama || {}, job = st.jobs.engine;
     const a = adv && adv.advice, rec = a && a.recommended, pulls = (adv && adv.pulls) || {};
     const have = st.models || [];

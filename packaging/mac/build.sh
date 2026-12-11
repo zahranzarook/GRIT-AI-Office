@@ -61,13 +61,10 @@ rsync -a --exclude node_modules --exclude 'video-engine/out' --exclude data --ex
 if [ "$HOSTARCH" = "$ARCH" ]; then "$PY" -m compileall -q "$RES/app" >/dev/null || true; else "${HOST_PYTHON:-python3.12}" -m compileall -q "$RES/app" >/dev/null || true; fi
 file "$PY" "$(ls "$RES"/python/lib/python3.12/site-packages/numpy/_core/*.so 2>/dev/null | head -1)" || true
 
-cat > "$APPB/Contents/MacOS/$NAME" <<'SH'
-#!/bin/bash
-R="$(cd "$(dirname "$0")/../Resources" && pwd)"
-export PYTHONDONTWRITEBYTECODE=1
-exec "$R/python/bin/python3" "$R/app/packaging/launcher.py" "$@"
-SH
-chmod +x "$APPB/Contents/MacOS/$NAME"
+# The app's start file is a small program built for this Mac chip ($ARCH), not a script: macOS treats script apps as
+# Intel apps and asks Apple-chip Macs to install Rosetta.
+clang -O2 -arch "$ARCH" -mmacosx-version-min=11.0 -o "$APPB/Contents/MacOS/$NAME" "$ROOT/packaging/mac/launcher.c"
+file "$APPB/Contents/MacOS/$NAME"
 
 echo "── Icon"
 ICONSET="$OUT/icon.iconset"; mkdir -p "$ICONSET"
@@ -90,11 +87,18 @@ cat > "$APPB/Contents/Info.plist" <<PL
   <key>CFBundleShortVersionString</key><string>$VER</string>
   <key>CFBundleVersion</key><string>$VER</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>LSArchitecturePriority</key><array><string>$ARCH</string></array>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>Talk to your AI office with your voice.</string>
   <key>NSAppleEventsUsageDescription</key><string>Open apps and save Numbers or Pages copies when you ask the team to.</string>
 </dict></plist>
 PL
+
+echo "── Check: every program inside is for $ARCH"
+WRONG="$(find "$APPB" -type f \( -perm -u+x -o -name '*.so' -o -name '*.dylib' \) -print0 | xargs -0 file 2>/dev/null \
+  | grep 'Mach-O' | grep -v '(for architecture' | grep -v 'universal binary' | grep -v "$ARCH" || true)"
+if [ -n "$WRONG" ]; then echo "Programs for the wrong chip:"; echo "$WRONG" | head -20; exit 1; fi
+echo "All programs match $ARCH"
 
 echo "── Signing (ad-hoc, no Developer ID yet)"
 codesign --force --deep --sign - "$APPB"

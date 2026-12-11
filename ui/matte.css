@@ -1,26 +1,27 @@
-/* ═══════════════ GRIT AI Office · matte, soft-shadow look ═══════════════
-   Soft raised cards and recessed wells in one muted tone, no outlines, no glows, small thin controls and one set of
-   line icons (ui/icons.js). Loaded last: it re-points the shared tokens and quiets every glow. Accent colours stay
-   muted (mixed into the surface) so nothing looks like a light source. */
+/* ═══════════════ GRIT AI Office · flat matte look ═══════════════
+   One muted tone, thin 1px lines where a surface needs an edge, no raised or sunken (embossed) shadows, no glows,
+   small thin controls and one set of line icons (ui/icons.js). Loaded last: it re-points the shared tokens.
+   The --neu-* names are kept so every rule below stays the same; they now draw a thin line, which is also much
+   lighter for the computer to draw than soft shadows. */
 
 html[data-mode="dark"]{
   --page:#1B1C22; --mt-bg:#1E1F26; --mt-bg-hi:#23242C; --mt-bg-lo:#18191E; --mt-black:#141519;
-  --neu-dark:rgba(0,0,0,.55); --neu-light:rgba(255,255,255,.035);
+  --neu-dark:rgba(0,0,0,.55); --neu-light:rgba(255,255,255,.035); --mt-edge:rgba(255,255,255,.08);
 }
 html[data-mode="midnight"]{
   --page:#151A2A; --mt-bg:#182035; --mt-bg-hi:#1C253D; --mt-bg-lo:#121829; --mt-black:#0E1322;
-  --neu-dark:rgba(2,6,18,.6); --neu-light:rgba(170,190,255,.04);
+  --neu-dark:rgba(2,6,18,.6); --neu-light:rgba(170,190,255,.04); --mt-edge:rgba(170,190,255,.1);
 }
 html[data-mode="light"]{
   --page:#E6E8EE; --mt-bg:#E9EBF1; --mt-bg-hi:#EEF0F5; --mt-bg-lo:#DFE2E9; --mt-black:#D8DBE3;
-  --neu-dark:rgba(150,158,178,.55); --neu-light:rgba(255,255,255,.95);
+  --neu-dark:rgba(150,158,178,.55); --neu-light:rgba(255,255,255,.95); --mt-edge:rgba(20,24,40,.12);
 }
 html[data-mode]{
   --mt-rim:transparent; --line:transparent; --line2:transparent; --mt-line:transparent; --mt-panel:var(--mt-bg);
-  --neu-out:6px 6px 14px var(--neu-dark),-5px -5px 12px var(--neu-light);
-  --neu-out-sm:3px 3px 8px var(--neu-dark),-3px -3px 7px var(--neu-light);
-  --neu-in:inset 3px 3px 7px var(--neu-dark),inset -3px -3px 7px var(--neu-light);
-  --neu-in-sm:inset 2px 2px 5px var(--neu-dark),inset -2px -2px 5px var(--neu-light);
+  --neu-out:0 0 0 1px var(--mt-edge);
+  --neu-out-sm:0 0 0 1px var(--mt-edge);
+  --neu-in:inset 0 0 0 1px var(--mt-edge);
+  --neu-in-sm:inset 0 0 0 1px var(--mt-edge);
   --mt-raised:var(--neu-out); --mt-raised-sm:var(--neu-out-sm); --mt-raised-xs:var(--neu-out-sm);
   --mt-well:var(--neu-in); --mt-well-sm:var(--neu-in-sm); --mt-pressed:var(--neu-in-sm);
   --mt-primary:var(--neu-out-sm);
@@ -42,7 +43,7 @@ html[data-mode] .st-form,html[data-mode] .switch,html[data-mode] .help,html[data
   background:var(--mt-bg);border-color:transparent;box-shadow:var(--neu-out-sm)}
 html[data-mode] .botcard,html[data-mode] .team,html[data-mode] .brand,html[data-mode] .st-card,html[data-mode] .guide-cta{border-radius:22px;box-shadow:var(--neu-out)}
 html[data-mode] .switch,html[data-mode] .run,html[data-mode] .mem{border-radius:16px}
-html[data-mode] .sheet{background:var(--page);border:0;box-shadow:0 -12px 40px var(--neu-dark)}
+html[data-mode] .sheet{background:var(--page);border:0;box-shadow:0 0 0 1px var(--mt-edge)}
 html[data-mode] .top,html[data-mode] .tabs{background:var(--mt-bg);border:0;box-shadow:var(--neu-out)}
 
 /* no glows anywhere */
@@ -91,7 +92,7 @@ html[data-mode] .team .node,html[data-mode] .tstep .n{background:var(--mt-bg-lo)
 
 /* toggles: a recessed track with a raised knob; the knob takes the accent when on */
 html[data-mode] .switch .k{background:var(--mt-bg-lo);box-shadow:var(--neu-in-sm);width:38px;height:22px}
-html[data-mode] .switch .k::after{top:3px;left:3px;width:16px;height:16px;background:var(--mt-bg-hi);box-shadow:1px 1px 3px var(--neu-dark)}
+html[data-mode] .switch .k::after{top:3px;left:3px;width:16px;height:16px;background:var(--mt-ink-soft,#9aa09a);box-shadow:none}
 html[data-mode] .switch input:checked+.k{background:var(--mt-bg-lo)}
 html[data-mode] .switch input:checked+.k::after{background:var(--acc-soft);transform:translateX(16px)}
 html[data-mode] .switch span:first-child{display:flex;align-items:center;gap:8px;font-size:12.8px}
@@ -131,6 +132,8 @@ html[data-mode] .health{border-radius:16px}
 .su-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.su-row.center{justify-content:center;margin-top:18px}
 .su-bar{height:8px;border-radius:9px;background:var(--mt-bg-lo);box-shadow:var(--neu-in-sm);overflow:hidden;margin:10px 0 6px}
 .su-bar i{display:block;height:100%;border-radius:9px;background:var(--acc-soft);transition:width .6s}
+.su-bar.busy i{width:35%;animation:su-busy 1.2s ease-in-out infinite}
+@keyframes su-busy{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}
 .su-models{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px}
 .su-model{display:flex;flex-direction:column;gap:5px;padding:12px;border-radius:16px;background:var(--mt-bg);box-shadow:var(--neu-out-sm)}
 .su-model.on{box-shadow:var(--neu-in-sm);background:var(--mt-bg-lo)}
@@ -171,3 +174,5 @@ html[data-mode] .health{border-radius:16px}
 .mt-bar{position:fixed;left:12px;right:12px;top:10px;z-index:60;display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-radius:12px;background:var(--mt-bg,#1b1d1c);color:var(--mt-ink,#e9ece7);box-shadow:var(--neu-out,0 4px 14px rgba(0,0,0,.4));font-size:12.5px}
 .mt-bar span{flex:1}.mt-x{border:0;background:none;color:var(--mt-ink-soft,#9aa09a);cursor:pointer;font-size:13px;padding:4px 6px}
 .mt-card .sheet-actions{flex-wrap:wrap;justify-content:flex-start}
+/* no frosted-glass blur anywhere: it looks glossy and is slow to draw */
+html[data-mode] *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}

@@ -136,8 +136,13 @@ def disk_free(path):
 def gpu_info(ram_total):
     """List of GPUs: name, vendor, vram_gb (None if unknown), unified (shares system memory)."""
     gpus = []
+    if IS_MAC and (platform.machine() == "arm64" or _run(["sysctl", "-n", "hw.optional.arm64"]).strip() == "1"):
+        # Apple chip: the graphics are part of the chip and share its memory. Asking system_profiler takes many
+        # seconds on some Macs, so read the chip name instead.
+        chip = _run(["sysctl", "-n", "machdep.cpu.brand_string"]).strip() or "Apple chip"
+        return [{"name": chip, "vendor": "Apple", "vram_gb": _gb(ram_total), "unified": True, "cores": None}]
     if IS_MAC:
-        raw = _run(["system_profiler", "SPDisplaysDataType", "-json"], timeout=15)
+        raw = _run(["system_profiler", "SPDisplaysDataType", "-json"], timeout=8)
         try:
             for g in json.loads(raw).get("SPDisplaysDataType", []):
                 name = g.get("sppci_model") or g.get("_name") or "GPU"

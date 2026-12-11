@@ -44,7 +44,7 @@ def new_id(prefix="x"):
 DEFAULT_SETTINGS = {
     "model": "qwen3.5:4b",
     "ollama_url": "http://127.0.0.1:11434",
-    "assistant_name": "Nova",            # the chat assistant's name (changeable)
+    "assistant_name": "GRIT AI",         # the chat assistant's name (changeable)
     "folder_access": "chosen",           # "chosen" = the office folder + folders the owner adds; "all" = any folder
     "parallel_agents": 1,                # agents allowed to think at the same time (each needs extra memory)
     "office_name": "My AI Office",       # shown on the office wall, the window and file headers
@@ -531,6 +531,8 @@ def settings():
     """Defaults, overlaid with what the owner saved (stored in the local database, core/db.py)."""
     s = dict(DEFAULT_SETTINGS)
     s.update(db.all_settings())
+    if s.get("assistant_name") == "Nova":  # the old default name, saved by earlier versions
+        s["assistant_name"] = DEFAULT_SETTINGS["assistant_name"]
     return s
 
 

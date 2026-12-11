@@ -72,7 +72,7 @@ async function load() {
   try {
     S = await api("/api/state");
   } catch (e) { setStatus("bad", "Can't reach the office"); return; }
-  $("#appName").textContent = (S.settings.assistant_name || "Nova").toUpperCase();
+  $("#appName").textContent = "GRIT AI OFFICE";
   if ($("#soloTab")) $("#soloTab").textContent = S.settings.assistant_name || "Assistant";
   document.title = (S.settings.office_name || "GRIT AI Office").split("|")[0].trim();
   if ($("#greeting")) $("#greeting").textContent = greet();
@@ -1092,7 +1092,7 @@ $("#openSettings").onclick = () => {
     <div class="field"><label>Groq API key (free backup)</label>
       <div class="task-meta"><input id="sGroq" type="password" placeholder="${h.groq ? "•••••••• saved in Keychain" : "Paste your key"}"><button class="pill-btn" id="sGroqSave">${h.groq ? "Replace" : "Connect"}</button></div>
       <span class="hint">From <a href="https://console.groq.com/keys" target="_blank" style="color:#ff8f92">console.groq.com/keys</a>. When Gemini's free limit runs out, the team carries on with Groq instead of the small model on your Mac.</span></div>
-    <div class="two"><div class="field"><label>Office name</label><input id="sOffice" value="${esc(s.office_name || "")}" placeholder="e.g. Nova Studio"><span class="hint">Shown on the office wall. Add a second line with |, e.g. Nova Studio | Design team</span></div>
+    <div class="two"><div class="field"><label>Office name</label><input id="sOffice" value="${esc(s.office_name || "")}" placeholder="e.g. Sunny Studio"><span class="hint">Shown on the office wall. Add a second line with |, e.g. Sunny Studio | Design team</span></div>
       <div class="field"><label>Your name</label><input id="sUser" value="${esc(s.user_name || "")}" placeholder="What the team calls you"></div></div>
     <div class="field"><label>About your work</label><textarea id="sBiz" placeholder="One or two lines: what you do and who for. The team uses this.">${esc(s.business || "")}</textarea></div>
     <div class="two"><div class="field"><label>Assistant name</label><input id="sName" value="${esc(s.assistant_name)}"></div>
@@ -1150,7 +1150,7 @@ $("#openSettings").onclick = () => {
   });
   $("#sVoiceTry").onclick = () => speak("Good evening. Everything is running smoothly. What shall we make today?", true, $("#sVoice").value);
   $("#sSave").onclick = async () => {
-    await api("/api/settings", { assistant_name: $("#sName").value.trim() || "Nova", office_name: $("#sOffice").value.trim(), user_name: $("#sUser").value.trim(), business: $("#sBiz").value.trim(), model: $("#sModel").value, speak_replies: $("#sSpeak").checked,
+    await api("/api/settings", { assistant_name: $("#sName").value.trim() || "GRIT AI", office_name: $("#sOffice").value.trim(), user_name: $("#sUser").value.trim(), business: $("#sBiz").value.trim(), model: $("#sModel").value, speak_replies: $("#sSpeak").checked,
       internet: $("#sNet").checked, email_count: +$("#sCount").value || 15, ollama_url: $("#sUrl").value.trim(), polish_prompt: $("#sPolish").value,
       voice: $("#sVoice").value || "en-GB-RyanNeural", fast_chat: $("#sFast").checked, auto_listen: $("#sListen").checked, wake_word: $("#sWake").checked, custom_scenes: $("#sScenes").checked, office_3d: $("#sOffice3d").checked, pizza_party: $("#sPizza").checked,
       unsplash_key: $("#sUnsplash").value.trim(), pixabay_key: $("#sPixabay").value.trim() });

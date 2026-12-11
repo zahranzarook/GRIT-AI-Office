@@ -94,10 +94,22 @@
   }
   const start = () => {
     swap(document.body);
-    new MutationObserver((muts) => muts.forEach((m) => {
-      if (m.type === "characterData") swap(m.target);
-      else m.addedNodes.forEach((n) => swap(n));
-    })).observe(document.body, { childList: true, subtree: true, characterData: true });
+    // New text is swapped once per frame, in one go, so typing, timers and streamed replies stay smooth
+    const pending = new Set();
+    let queued = false;
+    const flush = () => {
+      queued = false;
+      const nodes = [...pending];
+      pending.clear();
+      nodes.forEach((n) => { if (n.isConnected) swap(n); });
+    };
+    new MutationObserver((muts) => {
+      muts.forEach((m) => {
+        if (m.type === "characterData") pending.add(m.target);
+        else m.addedNodes.forEach((n) => { if (n.nodeType === 1 || n.nodeType === 3) pending.add(n); });
+      });
+      if (pending.size && !queued) { queued = true; requestAnimationFrame(flush); }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
   window.Icons = { svg: (n) => (P[n] ? svg(n) : ""), swap };
