@@ -354,8 +354,9 @@ def _trial_status(info, act, today):
         info.update(state="not_active", message=db.get_setting("_license.problem") or
                     "Your free trial key isn't active on this computer yet. Connect to the internet and press Start my free trial.")
         return info
-    starts = [d for d in (act.get("t", ""), trial_start()) if _valid(d)]
-    start = datetime.date.fromisoformat(min(starts)) if starts else today
+    local = datetime.date.fromisoformat(trial_start())
+    server = datetime.date.fromisoformat(act["t"]) if _valid(act.get("t")) else local
+    start = server if (local - server).days > 1 else local  # the server's day is in UTC: only trust it when clearly earlier
     days = int(act.get("n") or TRIAL_DAYS)
     left = days - (today - start).days
     info.update(trial_days=days, days_left=max(0, left), trial_start=start.isoformat(),
