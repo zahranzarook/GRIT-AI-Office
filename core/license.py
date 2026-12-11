@@ -396,6 +396,27 @@ def blocked_message():
     return s.get("message") or "Your free trial has ended. Add your product key to keep using GRIT AI Office."
 
 
+_OFFER = {"t": 0.0, "v": None}
+
+
+def offer():
+    """The full licence's price from GRIT's site, for the key screens: {"price": 49, "selling": True} or {} when it isn't
+    on sale or the site can't be reached. Asked only when a key screen opens; kept for an hour."""
+    if _OFFER["v"] is not None and time.time() - _OFFER["t"] < 3600:
+        return _OFFER["v"]
+    v = {}
+    try:
+        req = urllib.request.Request(_api_base().rstrip("/") + "/licence/offer", headers={"User-Agent": "GRIT-AI-Office"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            o = json.loads(r.read(20_000).decode() or "{}")
+        if o.get("selling") and isinstance(o.get("price"), (int, float)) and o["price"] > 0:
+            v = {"price": o["price"], "selling": True}
+    except Exception:
+        v = {}
+    _OFFER.update(t=time.time(), v=v)
+    return v
+
+
 def _store_answer(key, r):
     from core import db
     db.set_settings({"_license.activation": r.get("activation", ""), "_license.problem": "",

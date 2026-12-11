@@ -180,6 +180,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/license":  # product key: trial, active, or ended
             from core import license
             self.send_json(license.status())
+        elif path == "/api/license/offer":  # the full licence's price, for the key screens (asked only when one opens)
+            from core import license
+            self.send_json(license.offer())
         elif path == "/api/maintain":  # version, Standard/Custom mode, updates, the owner's AI agents
             from core import maintain
             if query.get("check", ["0"])[0] == "1":
