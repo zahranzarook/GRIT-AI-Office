@@ -215,3 +215,4 @@ a.pill-btn{text-decoration:none}
 .dv-copy{font-size:12.5px;line-height:1.6;color:var(--mt-ink,#e9ece7)}
 .dv-list{margin:2px 0 2px;padding-left:18px;font-size:12.5px;line-height:1.7;color:var(--mt-ink-soft,#9aa09a)}
 .lk-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.lk-row .pill-btn{flex:1;justify-content:center;text-align:center}
+.lk-full{width:100%;justify-content:center;text-align:center;margin-top:6px}

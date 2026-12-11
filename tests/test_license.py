@@ -132,6 +132,23 @@ class LicenseTests(unittest.TestCase):
         license.activate(self.trial_key())
         license.guard()  # allowed now
 
+    def test_offer_shows_price_only_when_selling(self):
+        import io, urllib.request
+        real = urllib.request.urlopen
+        answers = [b'{"price": 49, "selling": true}', b'{"price": 49, "selling": false}']
+        urllib.request.urlopen = lambda req, timeout=5: io.BytesIO(answers.pop(0))
+        try:
+            license._OFFER.update(t=0.0, v=None)
+            self.assertEqual(license.offer(), {"price": 49, "selling": True})
+            license._OFFER.update(t=0.0, v=None)
+            self.assertEqual(license.offer(), {})
+            urllib.request.urlopen = lambda req, timeout=5: (_ for _ in ()).throw(OSError("offline"))
+            license._OFFER.update(t=0.0, v=None)
+            self.assertEqual(license.offer(), {})  # offline: no price, no error
+        finally:
+            urllib.request.urlopen = real
+            license._OFFER.update(t=0.0, v=None)
+
     def test_one_trial_per_computer(self):
         license.activate(self.trial_key())
         db.set_settings({"_license.key": "", "_license.activation": ""})  # someone wipes the key and tries a new account's
