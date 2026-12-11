@@ -112,7 +112,8 @@ jobs:
     name: Publish for customers (public releases repo)
     # Needs a secret RELEASES_TOKEN: a GitHub token that can write to the public repo named below.
     # The office checks .../releases/latest/download/latest.json there for new versions.
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Runs for a version tag, or for a commit on main whose message starts with "Release v" (version from version.json).
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v'))
     needs: [mac, windows]
     runs-on: ubuntu-latest
     env:
@@ -126,7 +127,7 @@ jobs:
       - name: Upload the installers and latest.json
         run: |
           if [ -z "$GH_TOKEN" ]; then echo "No RELEASES_TOKEN secret: skipping the public release."; exit 0; fi
-          TAG="${GITHUB_REF_NAME}"; VER="${TAG#v}"
+          VER="$(python3 -c "import json;print(json.load(open('packaging/version.json'))['version'])")"; TAG="v$VER"
           BASE="https://github.com/$PUBLIC_REPO/releases/download/$TAG"
           mkdir -p pub && find out -type f \( -name '*.dmg' -o -name '*.exe' \) -exec cp {} pub/ \;
           python3 - "$VER" "$BASE" > pub/latest.json <<'PY'
