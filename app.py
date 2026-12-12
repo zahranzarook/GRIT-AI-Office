@@ -398,7 +398,7 @@ class Handler(BaseHTTPRequestHandler):
             if act in ("custom", "agent", "snapshot", "restore"):  # Developer mode needs a paid product key
                 from core import license
                 if not license.developer_allowed():
-                    return self.send_json({"error": "Developer mode comes with a GRIT AI Office product key.", "developer": True}, 402)
+                    return self.send_json({"error": "Developer mode comes with the GRIT AI Office Developer licence.", "developer": True}, 402)
             if act == "custom":
                 return self.send_json(maintain.go_custom())
             if act == "standard":

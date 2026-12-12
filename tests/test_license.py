@@ -135,13 +135,16 @@ class LicenseTests(unittest.TestCase):
     def test_offer_shows_price_only_when_selling(self):
         import io, urllib.request
         real = urllib.request.urlopen
-        answers = [b'{"price": 49, "selling": true}', b'{"price": 49, "selling": false}']
+        answers = [b'{"price": 49, "selling": true}', b'{"price": 49, "selling": false}',
+                   b'{"price": 39.99, "selling": true, "developer": {"price": 149.99, "selling": true}}']
         urllib.request.urlopen = lambda req, timeout=5: io.BytesIO(answers.pop(0))
         try:
             license._OFFER.update(t=0.0, v=None)
             self.assertEqual(license.offer(), {"price": 49, "selling": True})
             license._OFFER.update(t=0.0, v=None)
             self.assertEqual(license.offer(), {})
+            license._OFFER.update(t=0.0, v=None)
+            self.assertEqual(license.offer(), {"price": 39.99, "selling": True, "dev_price": 149.99})
             urllib.request.urlopen = lambda req, timeout=5: (_ for _ in ()).throw(OSError("offline"))
             license._OFFER.update(t=0.0, v=None)
             self.assertEqual(license.offer(), {})  # offline: no price, no error
@@ -181,7 +184,7 @@ class LicenseTests(unittest.TestCase):
         license.activate(license.make_key(SECRET, edition=1), "Sam", "sam@example.com")
         s = license.status()
         self.assertEqual((s["state"], s["edition"], s["name"]), ("active", "Standard", "Sam"))
-        self.assertTrue(license.developer_allowed())
+        self.assertFalse(license.developer_allowed())  # Standard runs the office, not developer mode
         self.assertNotIn("_license.key", store.settings())
 
     def test_one_key_one_computer_and_release(self):
@@ -229,6 +232,14 @@ class LicenseTests(unittest.TestCase):
         license.activate(license.make_key(SECRET, edition=2, days=90))
         self.assertEqual(license.status()["state"], "active")
         self.assertFalse(license.developer_allowed())  # beta key
+
+    def test_only_developer_key_unlocks_developer_mode(self):
+        license.activate(license.make_key(SECRET, edition=1))
+        self.assertFalse(license.developer_allowed())  # Standard ($39.99)
+        license.activate(license.make_key(SECRET, edition=5))
+        s = license.status()
+        self.assertEqual((s["state"], s["edition"]), ("active", "Developer"))
+        self.assertTrue(license.developer_allowed())  # Developer ($149.99)
 
     def test_ended_key_and_version_cover(self):
         old = datetime.date.today() - datetime.timedelta(days=200)

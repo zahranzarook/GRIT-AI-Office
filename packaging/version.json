@@ -1,5 +1,8 @@
-{"version": "0.9.6",
+{
+ "version": "0.9.7",
  "update_url": "https://github.com/zahranzarook/grit-ai-office-releases/releases/latest/download/latest.json",
  "support_email": "hello@grittech.io",
  "buy_url": "https://grittech.io/pricing/#office",
- "licence_api": "https://pay.grittech.io"}
+ "licence_api": "https://pay.grittech.io",
+ "developer_url": "https://grittech.io/pricing/#office-developer"
+}

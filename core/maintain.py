@@ -385,6 +385,7 @@ def status():
         "support_email": _vfile().get("support_email") or "",
         "buy_url": _vfile().get("buy_url") or "https://grittech.io",
         "developer_allowed": _developer_allowed(),
+        "developer_url": _vfile().get("developer_url") or "https://grittech.io/pricing/#office-developer",
     }
 
 

@@ -37,7 +37,7 @@ PUBLIC_KEY_HEX = "32247c0383a679f443c32f7b6f775a90c5055c62c23dc73ec7cd04b6688427
 PUBLIC_KEY = bytes.fromhex(PUBLIC_KEY_HEX) if re.fullmatch(r"[0-9a-f]{64}", PUBLIC_KEY_HEX) else b""
 TRIAL_DAYS = 7
 EPOCH = datetime.date(2026, 1, 1)
-EDITIONS = {1: "Standard", 2: "Beta", 3: "Pro", 4: "Trial"}
+EDITIONS = {1: "Standard", 2: "Beta", 3: "Pro", 4: "Trial", 5: "Developer"}
 FIND_KEY_URL = "https://grittech.io/account/?tab=downloads"  # the owner's free trial key (and paid keys) live here
 TRIAL_URL = "https://grittech.io/products/grit-ai-office/#trial"
 ALPHA = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # Crockford base32: no I, L, O or U
@@ -384,9 +384,10 @@ def guard(what=""):
 
 
 def developer_allowed():
-    """Developer mode (the owner's own AI agent can change the code) needs a paid Standard or Pro key."""
+    """Developer mode (the owner's own AI agent can change the code) needs a paid Developer licence key.
+    Standard keys run the full office but not developer mode; Pro is the older name for the same tier."""
     s = status()
-    return s["state"] == "active" and s.get("edition") in ("Standard", "Pro")
+    return s["state"] == "active" and s.get("edition") in ("Developer", "Pro")
 
 
 def blocked_message():
@@ -400,8 +401,8 @@ _OFFER = {"t": 0.0, "v": None}
 
 
 def offer():
-    """The full licence's price from GRIT's site, for the key screens: {"price": 49, "selling": True} or {} when it isn't
-    on sale or the site can't be reached. Asked only when a key screen opens; kept for an hour."""
+    """The licence prices from GRIT's site, for the key screens: {"price": 39.99, "selling": True, "dev_price": 149.99}
+    or {} when it isn't on sale or the site can't be reached. Asked only when a key screen opens; kept for an hour."""
     if _OFFER["v"] is not None and time.time() - _OFFER["t"] < 3600:
         return _OFFER["v"]
     v = {}
@@ -411,6 +412,9 @@ def offer():
             o = json.loads(r.read(20_000).decode() or "{}")
         if o.get("selling") and isinstance(o.get("price"), (int, float)) and o["price"] > 0:
             v = {"price": o["price"], "selling": True}
+        d = o.get("developer") or {}
+        if d.get("selling") and isinstance(d.get("price"), (int, float)) and d["price"] > 0:
+            v["dev_price"] = d["price"]
     except Exception:
         v = {}
     _OFFER.update(t=time.time(), v=v)

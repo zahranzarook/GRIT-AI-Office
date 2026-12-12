@@ -50,8 +50,8 @@
         <b class="dv-title">Take full control of your office.</b>
         <span class="dv-copy">Hand the keys to your own AI agent. Connect Claude Code, Codex, Gemini or Cursor, say what you want in plain English, and watch it rebuild your office around the way you work: new departments, new tools, your own look. No limits, and no waiting for our next update.</span>
         <ul class="dv-list"><li>Your own private copy of the code</li><li>Restore points, so any change can be undone</li><li>One click back to the official version</li></ul>
-        <span class="hint">Developer mode comes with the full GRIT AI Office licence. It isn't part of the free trial or beta keys.</span>
-        <div class="sheet-actions"><a class="pill-btn accent" href="${esc(M.buy_url || "https://grittech.io")}" target="_blank" rel="noopener">Unlock developer mode</a><button class="pill-btn" id="mdHaveKey">I have a product key</button></div></div>`;
+        <span class="hint">Developer mode comes with the GRIT AI Office Developer licence<span class="js-devprice"></span>. Standard, trial and beta keys don't include it.</span>
+        <div class="sheet-actions"><a class="pill-btn accent" href="${esc(M.developer_url || "https://grittech.io/pricing/#office-developer")}" target="_blank" rel="noopener">Get the Developer licence</a><button class="pill-btn" id="mdHaveKey">I have a product key</button></div></div>`;
     } else if (!custom) {
       html += `<div class="mt-card"><b>Connect your AI agent</b>
         <span class="hint">Custom mode makes your own copy of the office's code. Claude Code, Codex, Gemini CLI, Antigravity, Cursor or VS Code can then read it and change it while you chat with them.</span>
@@ -70,6 +70,7 @@
         <div class="sheet-actions"><button class="pill-btn" id="mdStandard">Return to Standard</button></div></div>`;
     }
     openSheet(html);
+    if (!custom && !M.developer_allowed) showPrice();
     if ($("#mdHaveKey")) $("#mdHaveKey").onclick = () => openLicense();
     if ($("#mdCustom")) $("#mdCustom").onclick = async () => {
       if (!$("#mdOk").checked) return toast("Tick the box first");
@@ -132,6 +133,7 @@
     if (!o || !o.selling) return;
     const price = "$" + (Math.round(o.price * 100) / 100);
     (root || document).querySelectorAll(".js-full").forEach(a => { a.textContent = `Get the full licence · ${price}`; a.title = price + " one payment, no subscription"; });
+    if (o.dev_price) (root || document).querySelectorAll(".js-devprice").forEach(e => { e.textContent = ` ($${Math.round(o.dev_price * 100) / 100}, one payment)`; });
   }).catch(() => {});
   async function openLicense() {
     let L = null;
