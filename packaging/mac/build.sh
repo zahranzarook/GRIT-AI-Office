@@ -58,13 +58,17 @@ echo "── The office"
 mkdir -p "$RES/app"
 rsync -a --exclude node_modules --exclude 'video-engine/out' --exclude data --exclude .venv --exclude dist --exclude .git \
   --exclude .github --exclude tests --exclude outputs --exclude '__pycache__' --exclude install.sh "$ROOT/" "$RES/app/"
-echo "── Compile the product-key code (machine code, not editable text)"
+echo "── Compile the office's code (machine code, not readable text)"
 HOSTPY="${HOST_PYTHON:-python3.12}"
 "$HOSTPY" -m pip install --quiet --no-cache-dir cython setuptools
-"$HOSTPY" "$ROOT/packaging/compile_lock.py" "$RES/app" mac "$ARCH" "$(echo "$RES"/python/include/python3.12)"
+"$HOSTPY" "$ROOT/packaging/compile_app.py" "$RES/app" mac "$ARCH" "$(echo "$RES"/python/include/python3.12)"
 if [ "$HOSTARCH" = "$ARCH" ]; then
-  "$PY" -c "import sys; sys.path.insert(0, '$RES/app'); from core import license; assert license.__file__.endswith('.so'), license.__file__; license.parse_key; print('compiled lock loads:', license.__file__)"
+  "$PY" "$ROOT/packaging/check_compiled.py" "$RES/app"
+else  # can't run the other chip's Python here: at least check nothing readable is left
+  "$HOSTPY" -c "import glob,os,sys; a=sys.argv[1]; left=[p for p in [os.path.join(a,'app.py')]+glob.glob(os.path.join(a,'core','*.py')) if os.path.isfile(p) and not p.endswith('__init__.py')]; sys.exit('readable code left: %s' % left if left else 0)" "$RES/app"
 fi
+rm -f "$RES/app/packaging/compile_app.py" "$RES/app/packaging/check_compiled.py" "$RES/app/packaging/developer_source.py"
+rm -rf "$RES/app/packaging/keys" "$RES/app/docs" "$RES/app/CLAUDE.md"  # notes on how the code works: Developer licences get them with the code
 if [ "$HOSTARCH" = "$ARCH" ]; then "$PY" -m compileall -q "$RES/app" >/dev/null || true; else "${HOST_PYTHON:-python3.12}" -m compileall -q "$RES/app" >/dev/null || true; fi
 file "$PY" "$(ls "$RES"/python/lib/python3.12/site-packages/numpy/_core/*.so 2>/dev/null | head -1)" || true
 

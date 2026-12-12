@@ -50,8 +50,8 @@
         <b class="dv-title">Take full control of your office.</b>
         <span class="dv-copy">Hand the keys to your own AI agent. Connect Claude Code, Codex, Gemini or Cursor, say what you want in plain English, and watch it rebuild your office around the way you work: new departments, new tools, your own look. No limits, and no waiting for our next update.</span>
         <ul class="dv-list"><li>Your own private copy of the code</li><li>Restore points, so any change can be undone</li><li>One click back to the official version</li></ul>
-        <span class="hint">Developer mode comes with the full GRIT AI Office licence. It isn't part of the free trial or beta keys.</span>
-        <div class="sheet-actions"><a class="pill-btn accent" href="${esc(M.buy_url || "https://grittech.io")}" target="_blank" rel="noopener">Unlock developer mode</a><button class="pill-btn" id="mdHaveKey">I have a product key</button></div></div>`;
+        <span class="hint">Developer mode comes with the GRIT AI Office Developer licence. It isn't part of the Standard licence, the free trial or beta keys.</span>
+        <div class="sheet-actions"><a class="pill-btn accent js-buy" data-plan="developer" href="${esc(BUY("developer"))}" target="_blank" rel="noopener">Get Developer</a><button class="pill-btn" id="mdHaveKey">I have a Developer key</button></div></div>`;
     } else if (!custom) {
       html += `<div class="mt-card"><b>Connect your AI agent</b>
         <span class="hint">Custom mode makes your own copy of the office's code. Claude Code, Codex, Gemini CLI, Antigravity, Cursor or VS Code can then read it and change it while you chat with them.</span>
@@ -70,6 +70,7 @@
         <div class="sheet-actions"><button class="pill-btn" id="mdStandard">Return to Standard</button></div></div>`;
     }
     openSheet(html);
+    showPrice();
     if ($("#mdHaveKey")) $("#mdHaveKey").onclick = () => openLicense();
     if ($("#mdCustom")) $("#mdCustom").onclick = async () => {
       if (!$("#mdOk").checked) return toast("Tick the box first");
@@ -125,14 +126,23 @@
   const licLine = (L) => !L ? "" : L.state === "active" ? `Licensed${L.name ? " to " + esc(L.name) : ""} · ${esc(L.edition)}${L.expires ? " until " + esc(L.expires) : ""}`
     : L.state === "trial" ? `Free trial · ${L.days_left} day${L.days_left === 1 ? "" : "s"} left` : L.state === "no_key" ? "Add your free trial key" : L.state === "needs_check" || L.state === "not_active" ? "Product key needs a check" : "Trial ended · add your product key";
   const FIND = "https://grittech.io/account/?tab=downloads";
-  // "Get the full licence": the price comes from GRIT's site when it's on sale (asked only when a key screen opens)
-  const BUY = () => (M && M.buy_url) || "https://grittech.io/pricing/#office";
-  const fullBtn = (cls) => `<a class="pill-btn ${cls || ""} js-full" href="${esc(BUY())}" target="_blank" rel="noopener">Get the full licence</a>`;
+  // The two licences, Standard and Developer: prices come from GRIT's site when they're on sale (asked only when a key
+  // screen opens). Each button opens that licence on GRIT's pricing page.
+  const BUY = (plan) => ((M && M.buy_url) || "https://grittech.io/pricing/#office").replace(/#.*$/, "") + "#office-" + (plan || "standard");
+  const PLANS = { standard: "Standard", developer: "Developer" };
+  const buyBtns = (cls) => `<span class="lk-plans">${Object.keys(PLANS).map(p => `<a class="pill-btn ${cls || ""} js-buy" data-plan="${p}" href="${esc(BUY(p))}" target="_blank" rel="noopener">Get ${PLANS[p]}</a>`).join("")}</span>`;
+  const money = (n) => "$" + (Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, "");
   const showPrice = (root) => api("/api/license/offer").then(o => {
     if (!o || !o.selling) return;
-    const price = "$" + (Math.round(o.price * 100) / 100);
-    (root || document).querySelectorAll(".js-full").forEach(a => { a.textContent = `Get the full licence · ${price}`; a.title = price + " one payment, no subscription"; });
+    const opts = o.options || [{ plan: "standard", price: o.price }];
+    (root || document).querySelectorAll(".js-buy").forEach(a => {
+      const x = opts.find(y => y.plan === a.dataset.plan);
+      if (!x) { a.hidden = true; return; }
+      a.textContent = `Get ${PLANS[x.plan]} · ${money(x.price)}`;
+      a.title = money(x.price) + " one payment, no subscription" + (x.plan === "developer" ? ". Includes developer mode." : "");
+    });
   }).catch(() => {});
+  const plansNote = `<p class="lk-small" style="margin-top:6px">Both are one payment, no subscription. Standard is the whole office. Developer adds developer mode, so your own AI agent can change the office's code.</p>`;
   async function openLicense() {
     let L = null;
     if (!M) await get(false).catch(() => {});
@@ -152,7 +162,7 @@
         <div class="two"><div class="field"><label>Your name (optional)</label><input id="lcName" value="${esc(L.name || "")}"></div>
           <div class="field"><label>Email (optional)</label><input id="lcMail" type="email" value="${esc(L.email || "")}"></div></div>
         <span class="hint">Your keys are in your GRIT account at grittech.io (My Downloads for the free trial key, My Tools for a product key) and in your email. Paste the whole key, from GRIT- to the end. Activating needs the internet for a moment: GRIT checks the key is used on one computer only.</span>
-        <div class="sheet-actions"><a class="pill-btn" href="${esc(L.find_url || FIND)}" target="_blank" rel="noopener">Find my key</a>${fullBtn()}<button class="pill-btn accent" id="lcGo">Activate</button></div>`}`);
+        <div class="sheet-actions"><a class="pill-btn" href="${esc(L.find_url || FIND)}" target="_blank" rel="noopener">Find my key</a>${buyBtns()}<button class="pill-btn accent" id="lcGo">Activate</button></div>`}`);
     showPrice();
     if ($("#lcGo")) $("#lcGo").onclick = async () => {
       const b = $("#lcGo"); b.disabled = true; b.textContent = "Activating…";
@@ -190,8 +200,8 @@
         <div class="lk-row"><a class="pill-btn" href="${esc(L.find_url || FIND)}" target="_blank" rel="noopener">Find my key</a>
           <a class="pill-btn" href="${esc(L.trial_url || "https://grittech.io/products/grit-ai-office/#trial")}" target="_blank" rel="noopener">Get a free trial key</a></div>
         <div class="lk-or"><span>Want it for good?</span></div>
-        ${fullBtn("lk-full")}
-        <p class="lk-small" style="margin-top:6px">One payment, no subscription. Already bought it? Paste your product key above instead.</p>
+        ${buyBtns("lk-full")}
+        ${plansNote.replace("</p>", " Already bought it? Paste your product key above instead.</p>")}
         <p class="lk-small">One free trial per computer. GRIT only sees an anonymous code for this computer, never your files. Need help? <a href="mailto:${esc((M && M.support_email) || "hello@grittech.io")}">${esc((M && M.support_email) || "hello@grittech.io")}</a> · <a href="#" id="lkQuit">Quit</a></p></div>`;
       document.body.appendChild(d);
       showPrice(d);
@@ -210,8 +220,9 @@
     d.innerHTML = `<div class="lk-card"><img src="/ui/logo-g.png" alt="" class="lk-logo">
       <h2>${L.state === "expired" ? "Your 7-day free trial has ended" : L.state === "needs_check" || L.state === "not_active" ? "Let's check your product key" : esc(L.message || "Your product key no longer covers this version")}</h2>
       ${(L.state === "needs_check" || L.state === "not_active") ? `<p class="lk-lead">${esc(L.message || "")}</p><button class="pill-btn accent lk-buy" id="lkCheck">Check my key</button><div class="lk-or"><span>or</span></div>` : ""}
-      <p class="lk-lead">Get the full licence to keep your AI team working. Your agents, departments, brands, files and videos are all still here, exactly as you left them.</p>
-      ${fullBtn("accent lk-buy")}
+      <p class="lk-lead">Pick a licence to keep your AI team working. Your agents, departments, brands, files and videos are all still here, exactly as you left them.</p>
+      ${buyBtns("accent lk-buy")}
+      ${plansNote}
       <div class="lk-or"><span>Already have a key?</span></div>
       <div class="field"><textarea id="lkKey" rows="3" placeholder="GRIT-XXXXX-XXXXX-…" spellcheck="false"></textarea></div>
       <div class="two"><div class="field"><input id="lkName" placeholder="Your name (optional)" value="${esc(L.name || "")}"></div>

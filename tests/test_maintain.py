@@ -50,6 +50,55 @@ class MaintainTests(unittest.TestCase):
         self.assertFalse(os.path.exists(maintain.CUSTOM))
         self.assertEqual(open(os.path.join(back["backup"], "core", "x.py")).read(), "A = 2\n")  # kept, never deleted
 
+    def test_custom_mode_on_a_compiled_install_fetches_the_code(self):
+        import zipfile
+        from core import license
+        os.remove(os.path.join(self.official, "app.py"))
+        os.remove(os.path.join(self.official, "core", "x.py"))
+        for rel in ("app.cpython-312-darwin.so", "core/x.cpython-312-darwin.so", "core/license.cpython-312-darwin.so"):
+            with open(os.path.join(self.official, rel), "wb") as f:
+                f.write(b"\x00machine code")
+        self.assertTrue(maintain.compiled(self.official))
+
+        def fake_source(dest):
+            with zipfile.ZipFile(dest, "w") as z:
+                z.writestr("app.py", "print('readable')\n")
+                z.writestr("core/x.py", "A = 1\n")
+                z.writestr("../evil.py", "no")
+            return dest
+        real = license.developer_source
+        license.developer_source = fake_source
+        try:
+            maintain.go_custom()
+        finally:
+            license.developer_source = real
+        c = maintain.CUSTOM
+        self.assertEqual(open(os.path.join(c, "core", "x.py")).read(), "A = 1\n")
+        self.assertFalse(os.path.exists(os.path.join(c, "core", "x.cpython-312-darwin.so")))  # the readable copy wins
+        self.assertFalse(os.path.exists(os.path.join(c, "app.cpython-312-darwin.so")))
+        self.assertTrue(os.path.exists(os.path.join(c, "core", "license.cpython-312-darwin.so")))  # keys stay machine code
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "home", "evil.py")))
+        self.assertEqual(maintain.status()["mode"], "custom")
+
+    def test_custom_mode_on_a_compiled_install_without_the_code_stays_standard(self):
+        from core import license
+        os.remove(os.path.join(self.official, "app.py"))
+        with open(os.path.join(self.official, "app.cpython-312-darwin.so"), "wb") as f:
+            f.write(b"\x00")
+
+        def refused(dest):
+            raise ValueError("Developer mode comes with the GRIT AI Office Developer licence.")
+        real = license.developer_source
+        license.developer_source = refused
+        try:
+            with self.assertRaises(ValueError):
+                maintain.go_custom()
+        finally:
+            license.developer_source = real
+        self.assertEqual(maintain.status()["mode"], "standard")
+        self.assertFalse(os.path.exists(maintain.CUSTOM))
+        self.assertFalse(os.path.exists(maintain.CUSTOM + ".new"))
+
     def test_restore_point_undoes_a_change(self):
         maintain.go_custom()
         sid = maintain.status()["snapshots"][0]["id"]

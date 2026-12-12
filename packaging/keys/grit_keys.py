@@ -3,6 +3,7 @@
   python3 grit_keys.py new                         make GRIT's signing key (once; keep it private and backed up)
   python3 grit_keys.py make                        one Standard key (works forever, versions up to 1.x)
   python3 grit_keys.py make --edition beta --days 90 --count 20 --note "beta testers"
+  python3 grit_keys.py make --edition developer    one Developer key (developer mode included)
   python3 grit_keys.py check GRIT-XXXXX-…          show what a key is
 
 The signing key file (signing-key.json) is the master key: anyone who has it can make keys. Never send it to anyone,
@@ -23,7 +24,7 @@ for root in (HERE, os.path.dirname(os.path.dirname(HERE))):  # next to this file
         break
 from core import ed25519, license  # noqa: E402
 
-EDITIONS = {"standard": 1, "beta": 2, "pro": 3}
+EDITIONS = {"standard": 1, "beta": 2, "developer": 3, "pro": 3}  # "pro" = the old name of developer
 
 
 def load_secret(path):

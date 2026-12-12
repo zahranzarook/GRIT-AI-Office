@@ -14,6 +14,10 @@ computer that works offline for 30 days; the office renews it in the background 
 
 Key contents (11 bytes, then the 64-byte signature), written in Crockford base32 as GRIT-XXXXX-XXXXX-…:
   version · edition · up to major version · issued (days since 2026-01-01) · expires (days, 0 = never) · key id
+
+Two paid licences, both one payment: Standard (the whole office) and Developer (the same, plus developer mode: the
+owner's own AI agent may change the code). Edition 3 was called Pro before Developer existed; the same keys count as
+Developer. Developer mode works only with a Developer key, never with Standard, Beta or Trial keys.
 """
 import base64
 import datetime
@@ -37,7 +41,8 @@ PUBLIC_KEY_HEX = "32247c0383a679f443c32f7b6f775a90c5055c62c23dc73ec7cd04b6688427
 PUBLIC_KEY = bytes.fromhex(PUBLIC_KEY_HEX) if re.fullmatch(r"[0-9a-f]{64}", PUBLIC_KEY_HEX) else b""
 TRIAL_DAYS = 7
 EPOCH = datetime.date(2026, 1, 1)
-EDITIONS = {1: "Standard", 2: "Beta", 3: "Pro", 4: "Trial"}
+EDITIONS = {1: "Standard", 2: "Beta", 3: "Developer", 4: "Trial"}  # 3 was named "Pro" before
+DEVELOPER_EDITIONS = ("Developer",)
 FIND_KEY_URL = "https://grittech.io/account/?tab=downloads"  # the owner's free trial key (and paid keys) live here
 TRIAL_URL = "https://grittech.io/products/grit-ai-office/#trial"
 ALPHA = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # Crockford base32: no I, L, O or U
@@ -384,9 +389,9 @@ def guard(what=""):
 
 
 def developer_allowed():
-    """Developer mode (the owner's own AI agent can change the code) needs a paid Standard or Pro key."""
+    """Developer mode (the owner's own AI agent can change the code) needs an active Developer key."""
     s = status()
-    return s["state"] == "active" and s.get("edition") in ("Standard", "Pro")
+    return s["state"] == "active" and s.get("edition") in DEVELOPER_EDITIONS
 
 
 def blocked_message():
@@ -397,11 +402,14 @@ def blocked_message():
 
 
 _OFFER = {"t": 0.0, "v": None}
+_PLAN_IDS = {"Standard": "standard", "Developer": "developer"}
 
 
 def offer():
-    """The full licence's price from GRIT's site, for the key screens: {"price": 49, "selling": True} or {} when it isn't
-    on sale or the site can't be reached. Asked only when a key screen opens; kept for an hour."""
+    """The two licences on sale, from GRIT's site, for the key screens:
+    {"selling": True, "price": 39.99, "options": [{"plan": "standard", "edition": "Standard", "price": 39.99}, …]}
+    ("price" is Standard's, for older screens), or {} when neither is on sale or the site can't be reached.
+    Asked only when a key screen opens; kept for an hour."""
     if _OFFER["v"] is not None and time.time() - _OFFER["t"] < 3600:
         return _OFFER["v"]
     v = {}
@@ -409,8 +417,16 @@ def offer():
         req = urllib.request.Request(_api_base().rstrip("/") + "/licence/offer", headers={"User-Agent": "GRIT-AI-Office"})
         with urllib.request.urlopen(req, timeout=5) as r:
             o = json.loads(r.read(20_000).decode() or "{}")
-        if o.get("selling") and isinstance(o.get("price"), (int, float)) and o["price"] > 0:
-            v = {"price": o["price"], "selling": True}
+        ok = lambda x: isinstance(x, dict) and x.get("selling") and isinstance(x.get("price"), (int, float)) and x["price"] > 0
+        options = []
+        for x in (o.get("options") or [])[:4]:
+            edition = str(x.get("edition") or "") if isinstance(x, dict) else ""
+            if ok(x) and edition in _PLAN_IDS:
+                options.append({"plan": _PLAN_IDS[edition], "edition": edition, "price": x["price"]})
+        if not options and ok(o):  # an older site: one licence (Standard)
+            options = [{"plan": "standard", "edition": "Standard", "price": o["price"]}]
+        if options:
+            v = {"selling": True, "price": options[0]["price"], "options": options}
     except Exception:
         v = {}
     _OFFER.update(t=time.time(), v=v)
@@ -493,6 +509,42 @@ def release():
 
 def deactivate():
     return release()
+
+
+SOURCE_LIMIT = 50_000_000
+
+
+def developer_source(dest):
+    """Download the readable code of this version (for Custom mode on a Developer licence) to the zip file dest.
+    GRIT's server sends it only for a Developer key that is active on this computer."""
+    from core import db
+    key = db.get_setting("_license.key") or ""
+    if not developer_allowed():
+        raise ValueError("Developer mode comes with the GRIT AI Office Developer licence.")
+    req = urllib.request.Request(_api_base().rstrip("/") + "/licence/source", data=json.dumps(_body(key)).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", "User-Agent": "GRIT-AI-Office"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r, open(dest, "wb") as f:
+            got = 0
+            while True:
+                chunk = r.read(1 << 16)
+                if not chunk:
+                    break
+                got += len(chunk)
+                if got > SOURCE_LIMIT:
+                    raise ValueError("GRIT's server sent more than expected. Please try again.")
+                f.write(chunk)
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read(100_000).decode() or "{}").get("error")
+        except Exception:
+            msg = ""
+        raise ValueError(msg or "GRIT's server couldn't send your code (%d). Please try again." % e.code)
+    except ValueError:
+        raise
+    except Exception:
+        raise ValueError("Couldn't reach GRIT to download your code. Check your internet connection and try again.")
+    return dest
 
 
 _BG = {"started": False}

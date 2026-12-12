@@ -7,6 +7,7 @@ Two modes:
 The owner's data (agents, departments, brands, settings, videos) is never touched by either mode.
 """
 import datetime
+import glob
 import json
 import os
 import platform
@@ -14,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -153,6 +155,12 @@ def go_custom():
             if os.path.exists(tmp):
                 shutil.rmtree(tmp)  # our own half-made copy from an earlier try
             _copy_code(OFFICIAL, tmp)
+            if compiled(tmp):  # an installed office carries machine code only: fetch the readable code (Developer licence)
+                try:
+                    _add_source(tmp)
+                except Exception:
+                    shutil.rmtree(tmp, ignore_errors=True)
+                    raise
             _write_guides(tmp)
             os.replace(tmp, CUSTOM)
             m["base_version"] = version()
@@ -161,6 +169,43 @@ def go_custom():
         _save_mode(m)
         snapshot("Start of Custom mode")
         return status()
+
+
+def compiled(root):
+    """True when the office in root was built into machine code (the installers): app.py isn't there as text."""
+    return not os.path.isfile(os.path.join(root, "app.py")) and bool(glob.glob(os.path.join(root, "app.*.so")) + glob.glob(os.path.join(root, "app.*.pyd")))
+
+
+def _add_source(root):
+    """Put the readable code of this version into the owner's copy: GRIT's server sends it for a Developer licence.
+    Each module that arrives replaces its machine-code twin (Python would load the machine code first). The product-key
+    modules aren't sent and stay as machine code."""
+    from core import license
+    fd, tmpzip = tempfile.mkstemp(suffix=".zip")
+    os.close(fd)
+    try:
+        license.developer_source(tmpzip)
+        try:
+            z = zipfile.ZipFile(tmpzip)
+        except zipfile.BadZipFile:
+            raise ValueError("The code from GRIT's server didn't arrive whole. Please try again.")
+        with z:
+            names = [n for n in z.namelist() if not n.endswith("/")]
+            if "app.py" not in names:
+                raise ValueError("The code from GRIT's server is missing app.py. Please try again or contact support.")
+            for n in names:
+                if n.startswith("/") or "\\" in n or ".." in n.split("/") or ":" in n:
+                    continue
+                z.extract(n, root)
+                if n.endswith(".py"):
+                    base = os.path.join(root, n[:-3])
+                    for twin in glob.glob(base + ".*.so") + glob.glob(base + ".*.pyd"):
+                        os.remove(twin)
+    finally:
+        try:
+            os.remove(tmpzip)
+        except OSError:
+            pass
 
 
 def _move_aside(path, why):
@@ -391,7 +436,13 @@ def status():
 # ── restart (used after the agent changed the code, or after switching modes) ──
 def restart():
     launcher = os.environ.get("AI_OFFICE_LAUNCHER")
-    args = [sys.executable, launcher, "--restart"] if launcher else [sys.executable, os.path.join(store.APP_DIR, "app.py"), "--no-window", "--wait-free"]
+    if launcher:
+        args = [sys.executable, launcher, "--restart"]
+    elif os.path.isfile(os.path.join(store.APP_DIR, "app.py")):
+        args = [sys.executable, os.path.join(store.APP_DIR, "app.py"), "--no-window", "--wait-free"]
+    else:  # built into machine code: start the app module itself
+        args = [sys.executable, "-c", "import sys; sys.path.insert(0, %r); sys.argv = ['app', '--no-window', '--wait-free']; "
+                "import app; app.main()" % store.APP_DIR]
     kw = {"cwd": OFFICIAL, "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     if IS_WIN:
         kw["creationflags"] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP

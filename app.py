@@ -398,7 +398,7 @@ class Handler(BaseHTTPRequestHandler):
             if act in ("custom", "agent", "snapshot", "restore"):  # Developer mode needs a paid product key
                 from core import license
                 if not license.developer_allowed():
-                    return self.send_json({"error": "Developer mode comes with a GRIT AI Office product key.", "developer": True}, 402)
+                    return self.send_json({"error": "Developer mode comes with the GRIT AI Office Developer licence.", "developer": True}, 402)
             if act == "custom":
                 return self.send_json(maintain.go_custom())
             if act == "standard":
@@ -473,7 +473,6 @@ class Handler(BaseHTTPRequestHandler):
                 br["folder"] = re.sub(r"[^\w &'.-]+", "", str(br.get("name") or "Brand")).strip(" .")[:50] or "Brand"
             ending = br.pop("ending", None)
             if ending is not None:  # the guide's ending line lives with the other endings (Rules tab)
-                from core import rules
                 rd = rules.data()
                 if str(ending).strip():
                     rd["endings"][br["id"]] = {"mode": "custom", "text": str(ending).strip()[:200], "button": ""}

@@ -139,7 +139,7 @@ class LicenseTests(unittest.TestCase):
         urllib.request.urlopen = lambda req, timeout=5: io.BytesIO(answers.pop(0))
         try:
             license._OFFER.update(t=0.0, v=None)
-            self.assertEqual(license.offer(), {"price": 49, "selling": True})
+            self.assertEqual(license.offer(), {"price": 49, "selling": True, "options": [{"plan": "standard", "edition": "Standard", "price": 49}]})
             license._OFFER.update(t=0.0, v=None)
             self.assertEqual(license.offer(), {})
             urllib.request.urlopen = lambda req, timeout=5: (_ for _ in ()).throw(OSError("offline"))
@@ -181,7 +181,7 @@ class LicenseTests(unittest.TestCase):
         license.activate(license.make_key(SECRET, edition=1), "Sam", "sam@example.com")
         s = license.status()
         self.assertEqual((s["state"], s["edition"], s["name"]), ("active", "Standard", "Sam"))
-        self.assertTrue(license.developer_allowed())
+        self.assertFalse(license.developer_allowed())  # Standard: the whole office, no developer mode
         self.assertNotIn("_license.key", store.settings())
 
     def test_one_key_one_computer_and_release(self):
@@ -222,6 +222,66 @@ class LicenseTests(unittest.TestCase):
         s = license.refresh(force=True)
         self.assertEqual(s["state"], "not_active")
         self.assertIn("switched off", s["message"])
+
+    def test_offer_lists_standard_and_developer(self):
+        import io, urllib.request
+        real = urllib.request.urlopen
+        body = json.dumps({"id": "grit-ai-office", "price": 39.99, "selling": True, "options": [
+            {"id": "grit-ai-office", "edition": "Standard", "price": 39.99, "selling": True},
+            {"id": "grit-ai-office-developer", "edition": "Developer", "price": 149.99, "selling": True},
+            {"id": "x", "edition": "Pro", "price": 1, "selling": True}]}).encode()
+        urllib.request.urlopen = lambda req, timeout=5: io.BytesIO(body)
+        try:
+            license._OFFER.update(t=0.0, v=None)
+            o = license.offer()
+            self.assertEqual(o["price"], 39.99)
+            self.assertEqual([(x["plan"], x["price"]) for x in o["options"]], [("standard", 39.99), ("developer", 149.99)])
+            only_dev = json.loads(body)
+            only_dev["selling"], only_dev["options"][0]["selling"] = False, False
+            urllib.request.urlopen = lambda req, timeout=5: io.BytesIO(json.dumps(only_dev).encode())
+            license._OFFER.update(t=0.0, v=None)
+            self.assertEqual([x["plan"] for x in license.offer()["options"]], ["developer"])
+        finally:
+            urllib.request.urlopen = real
+            license._OFFER.update(t=0.0, v=None)
+
+    def test_only_developer_keys_unlock_developer_mode(self):
+        license.activate(license.make_key(SECRET, edition=1))
+        self.assertEqual(license.status()["edition"], "Standard")
+        self.assertTrue(license.can_work())  # Standard still runs the whole office
+        self.assertFalse(license.developer_allowed())
+        license.release()
+        license.activate(license.make_key(SECRET, edition=3))  # Developer (the keys once called Pro)
+        s = license.status()
+        self.assertEqual((s["state"], s["edition"]), ("active", "Developer"))
+        self.assertTrue(license.developer_allowed())
+
+    def test_developer_source_needs_a_developer_key(self):
+        import io, urllib.request
+        license.activate(license.make_key(SECRET, edition=1))
+        dest = os.path.join(self.dir, "src.zip")
+        with self.assertRaises(ValueError) as e:
+            license.developer_source(dest)
+        self.assertIn("Developer licence", str(e.exception))
+        license.release()
+        license.activate(license.make_key(SECRET, edition=3))
+        real, sent = urllib.request.urlopen, []
+
+        class Answer(io.BytesIO):
+            def __enter__(self):
+                return self
+
+        def fake(req, timeout=5):
+            sent.append((req.full_url, json.loads(req.data.decode())))
+            return Answer(b"PK zip bytes")
+        urllib.request.urlopen = fake
+        try:
+            license.developer_source(dest)
+        finally:
+            urllib.request.urlopen = real
+        self.assertTrue(sent[0][0].endswith("/licence/source"))
+        self.assertEqual(sent[0][1]["device"]["id"], "a" * 32)
+        self.assertEqual(open(dest, "rb").read(), b"PK zip bytes")
 
     def test_beta_and_trial_keep_developer_mode_locked(self):
         license.activate(self.trial_key())
