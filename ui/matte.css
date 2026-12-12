@@ -218,3 +218,14 @@ a.pill-btn{text-decoration:none}
 .lk-full{width:100%;justify-content:center;text-align:center;margin-top:6px}
 .lk-plans{display:flex;gap:8px;flex-wrap:wrap}.lk-card .lk-plans{width:100%}.lk-plans .pill-btn{flex:1 1 140px;justify-content:center;text-align:center}.lk-plans .lk-full{margin-top:6px}
 .dot.bad,html[data-mode] .dot.bad{background:#d9534f}  /* a real red: --red is the accent colour in the matte themes */
+/* in-app questions (replace the window's own confirm/prompt) and setup folder rows */
+.askd{position:fixed;inset:0;z-index:400;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.45)}
+.askd-card{width:min(420px,100%);background:var(--mt-bg);color:var(--mt-ink);border:1px solid var(--mt-rim);border-radius:20px;padding:20px 22px;box-shadow:var(--mt-raised, 0 20px 60px rgba(0,0,0,.5))}
+.askd-card p{margin:0 0 14px;line-height:1.45}
+.askd-in{width:100%;margin:0 0 14px;padding:10px 12px;border-radius:12px;border:1px solid var(--mt-rim);background:var(--mt-bg-lo, transparent);color:inherit;font:inherit}
+.askd-row{display:flex;justify-content:flex-end;gap:8px}
+.pill-btn.danger{background:#d9534f;color:#fff}
+.toast{z-index:450}
+.su-path{margin:6px 0 0;word-break:break-all;font-size:13px;color:var(--mt-ink-soft)}
+.su-folders li{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.su-folders li span{min-width:0;word-break:break-all}

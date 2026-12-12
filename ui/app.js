@@ -46,6 +46,28 @@ async function waitJob(id, onStep) {
     if (j.status === "missing") throw new Error("The job was lost. Is the app still running?");
   }
 }
+/* In-app yes/no and text questions. Native confirm()/prompt() don't reliably answer inside the app's own window,
+   so every question is asked here. ask({text, ok, cancel, input, value, danger}) → true/false, or the typed text / null. */
+function ask(o) {
+  if (typeof o === "string") o = { text: o };
+  return new Promise(done => {
+    const d = document.createElement("div");
+    d.className = "askd";
+    d.innerHTML = `<div class="askd-card" role="dialog" aria-modal="true"><p>${esc(o.text || "")}</p>
+      ${o.input ? `<input class="askd-in" value="${esc(o.value || "")}" placeholder="${esc(o.placeholder || "")}">` : ""}
+      <div class="askd-row"><button class="pill-btn" data-no>${esc(o.cancel || "Cancel")}</button>
+        <button class="pill-btn accent${o.danger ? " danger" : ""}" data-yes>${esc(o.ok || "OK")}</button></div></div>`;
+    document.body.appendChild(d);
+    const inp = d.querySelector(".askd-in");
+    const end = v => { d.remove(); document.removeEventListener("keydown", key, true); done(v); };
+    const yes = () => end(o.input ? (inp.value.trim() || null) : true), no = () => end(o.input ? null : false);
+    const key = e => { if (e.key === "Escape") { e.preventDefault(); no(); } else if (e.key === "Enter") { e.preventDefault(); yes(); } };
+    d.querySelector("[data-yes]").onclick = yes; d.querySelector("[data-no]").onclick = no;
+    d.onclick = e => { if (e.target === d) no(); };
+    document.addEventListener("keydown", key, true);
+    (inp || d.querySelector("[data-yes]")).focus();
+  });
+}
 function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 2200); }
 
 /* ───────── markdown-lite ───────── */
@@ -482,7 +504,7 @@ function editDept(id) {
     await load(); pickDept(r.id);
   };
   if (id) $("#dDel").onclick = async () => {
-    if (!confirm(`Delete the ${d.name} department? Its people stay in your office.`)) return;
+    if (!(await ask({ text: `Delete the ${d.name} department? Its people stay in your office.`, ok: "Delete", danger: true }))) return;
     await api("/api/departments/delete", { id }); closeSheet(); await load(); pickDept("");
   };
 }
@@ -533,7 +555,7 @@ function editTeam(did, tid) {
     await api("/api/departments/save", { department: target }); closeSheet(); toast(tid ? "Saved" : `${t.name} is ready`); load();
   };
   if (tid) $("#tDel").onclick = async () => {
-    if (!confirm(`Delete the team "${t.name}"? The people stay.`)) return;
+    if (!(await ask({ text: `Delete the team "${t.name}"? The people stay.`, ok: "Delete", danger: true }))) return;
     const target = JSON.parse(JSON.stringify(dep)); target.teams = (target.teams || []).filter(x => x.id !== tid);
     await api("/api/departments/save", { department: target }); closeSheet(); load();
   };
@@ -649,7 +671,7 @@ function editBot(id, preset) {
     });
     await api("/api/bots/save", { bot: b, department: id ? "" : DEPT }); closeSheet(); toast(id ? "Saved" : `${b.name} has joined the team 🤝`); load();
   };
-  if (id) $("#bDel").onclick = async () => { if (!confirm(`Delete ${b.name}?`)) return; await api("/api/bots/delete", { id }); closeSheet(); load(); };
+  if (id) $("#bDel").onclick = async () => { if (!(await ask({ text: `Delete ${b.name}?`, ok: "Delete", danger: true }))) return; await api("/api/bots/delete", { id }); closeSheet(); load(); };
 }
 
 async function runBotSheet(id, preset = "", solo = false) {
@@ -875,7 +897,7 @@ function editBrand(id) {
     b.tasks = $$("#brTasks .task-row").map(r => ({ task: $("textarea", r).value.trim(), folder: $("input", r).value.trim() })).filter(t => t.task);
     await api("/api/brands/save", { brand: b }); closeSheet(); toast("Brand saved"); load();
   };
-  if (id) $("#brDel").onclick = async () => { if (!confirm("Delete this brand?")) return; await api("/api/brands/delete", { id }); closeSheet(); load(); };
+  if (id) $("#brDel").onclick = async () => { if (!(await ask({ text: "Delete this brand?", ok: "Delete", danger: true }))) return; await api("/api/brands/delete", { id }); closeSheet(); load(); };
 }
 
 /* ───────── rules ───────── */
@@ -945,7 +967,7 @@ function renderAccounts() {
   $("#accounts").innerHTML = accs.map(a => `<div class="account"><span class="av">${esc((a.label || a.user)[0].toUpperCase())}</span>
     <div><b>${esc(a.label)}</b><small>${esc(a.user)}</small></div><button class="act" data-rm="${esc(a.user)}">Remove</button></div>`).join("")
     + `<button class="pill-btn" id="addAcc" style="align-self:flex-start">+ Add email account</button>`;
-  $$("[data-rm]").forEach(b => b.onclick = async () => { if (!confirm("Remove " + b.dataset.rm + "?")) return; await api("/api/email/remove", { user: b.dataset.rm }); load(); });
+  $$("[data-rm]").forEach(b => b.onclick = async () => { if (!(await ask({ text: "Remove " + b.dataset.rm + "?", ok: "Remove" }))) return; await api("/api/email/remove", { user: b.dataset.rm }); load(); });
   $("#addAcc").onclick = addAccount;
   $("#summarise").disabled = !accs.length;
 }
@@ -1034,7 +1056,7 @@ async function openEngine(fresh) {
   $("#eScan").onclick = () => openEngine(true);
   $("#eAll").onclick = () => { const l = $("#eAllList"); l.style.display = l.style.display === "none" ? "" : "none"; };
   $$("#engine [data-pull]").forEach(b => b.onclick = async () => {
-    if (!confirm(`Download ${b.dataset.pull} (about ${b.dataset.gb} GB) from Ollama's library? It can take a while.`)) return;
+    if (!(await ask({ text: `Download ${b.dataset.pull} (about ${b.dataset.gb} GB) from Ollama's library? It can take a while.`, ok: "Download" }))) return;
     try { await api("/api/models/pull", { name: b.dataset.pull }); toast("Download started"); openEngine(false); } catch (e) { toast(e.message); }
   });
   $$("#engine [data-use]").forEach(b => b.onclick = async () => {
@@ -1057,7 +1079,7 @@ function folderView(d) {
       ${d.folders.map(f => `<div class="help" style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:8px">
         <div style="min-width:0"><b style="display:block">${esc(f.builtin ? "Office folder" : f.path.split(/[\\/]/).filter(Boolean).pop() || f.path)}</b>
           <span style="opacity:.7;font-size:11.5px;word-break:break-all">${esc(f.path)}${f.exists ? "" : " · not found"}${f.access === "read" ? " · read only" : ""}</span></div>
-        ${f.builtin ? `<span class="tag">Always on</span>` : `<button class="pill-btn" data-frm="${f.id}">Remove</button>`}</div>`).join("")}
+        ${f.builtin ? `<span style="display:flex;gap:6px;align-items:center"><span class="tag">Always on</span><button class="pill-btn" id="fSave" title="Where your team saves its work">Change…</button></span>` : `<button class="pill-btn" data-frm="${f.id}">Remove</button>`}</div>`).join("")}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="pill-btn accent" id="fChoose">Choose folder…</button><button class="pill-btn" id="fNew">+ New folder</button></div>
       <div class="field" style="margin-top:12px"><label>Or paste a folder's location</label>
         <div class="task-meta"><input id="fPath" placeholder="e.g. /Users/you/Documents/Clients"><button class="pill-btn" id="fAdd">Add</button></div></div>
@@ -1065,13 +1087,21 @@ function folderView(d) {
   const done = r => { folderView(r); };
   $$("#folders [data-fmode]").forEach(b => b.onclick = async () => done(await api("/api/folders/mode", { mode: b.dataset.fmode })));
   $$("#folders [data-frm]").forEach(b => b.onclick = async () => done(await api("/api/folders/remove", { id: +b.dataset.frm })));
+  if ($("#fSave")) $("#fSave").onclick = async () => {  // move where the team saves its work (earlier files stay put)
+    $("#fSave").disabled = true; $("#fSave").textContent = "Choosing…";
+    try {
+      const r = await api("/api/files-dir", { choose: true });
+      if (r.picked) { done(r); toast("Your team saves its work here now. Earlier files stay where they were."); }
+      else { $("#fSave").disabled = false; $("#fSave").textContent = "Change…"; }
+    } catch (e) { toast(e.message); $("#fSave").disabled = false; $("#fSave").textContent = "Change…"; }
+  };
   $("#fChoose").onclick = async () => {
     $("#fChoose").disabled = true; $("#fChoose").textContent = "Choosing…";
     try { const r = await api("/api/folders/choose", {}); done(r); toast(r.picked ? "Folder added" : "No folder chosen"); }
     catch (e) { toast(e.message); $("#fChoose").disabled = false; $("#fChoose").textContent = "Choose folder…"; }
   };
   $("#fNew").onclick = async () => {
-    const name = prompt("Name for the new folder (it goes in Documents):"); if (!name) return;
+    const name = await ask({ text: "Name for the new folder (it goes in Documents):", input: true, ok: "Create", placeholder: "e.g. Clients" }); if (!name) return;
     try { const r = await api("/api/folders/create", { name }); done(r); toast("Created " + r.created); } catch (e) { toast(e.message); }
   };
   $("#fAdd").onclick = async () => {
@@ -1143,7 +1173,7 @@ $("#openSettings").onclick = () => {
   $("#sSetup").onclick = () => { closeSheet(); window.Setup && Setup.open(); };
   if (window.Maintain) { $("#sUpd").onclick = () => Maintain.openUpdates(); $("#sDev").onclick = () => Maintain.openDeveloper(); $("#sBug").onclick = () => Maintain.openReport(); $("#sAbout").onclick = () => Maintain.openAbout(); $("#sKey").onclick = () => Maintain.openLicense(); }
   $("#sQuit").onclick = async () => {
-    if (!confirm("Quit GRIT AI Office? Scheduled teams stop until you open it again.")) return;
+    if (!(await ask({ text: "Quit GRIT AI Office? Scheduled teams stop until you open it again.", ok: "Quit" }))) return;
     await api("/api/quit", {}).catch(() => {}); document.body.innerHTML = '<p style="padding:40px;font:15px Inter,system-ui;color:#888">GRIT AI Office has stopped. You can close this window.</p>';
   };
   $$("[data-avp]").forEach(b => {

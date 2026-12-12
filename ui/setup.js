@@ -17,8 +17,9 @@
   function stopPoll() { if (poll) clearInterval(poll); poll = null; }
   function watch(fn, ms = 1500) { stopPoll(); poll = setInterval(fn, ms); }
 
-  function open() {
+  function open(at) {
     if (el()) return;
+    step = Math.max(0, Math.min(STEPS.length - 1, +at || 0));
     const d = document.createElement("div");
     d.id = "setup";
     document.body.appendChild(d);
@@ -31,9 +32,9 @@
 
   async function finish() {
     stopPoll();
-    await api("/api/setup/finish", { settings: {} }).catch(() => {});
-    S.settings.setup_done = true;
+    S.settings.setup_done = true;  // close first: the office never reopens setup by itself once it's finished or skipped
     close();
+    await api("/api/setup/finish", { settings: {} }).catch(() => toast("Couldn't save that setup is done. It may show again next time."));
     await load();
   }
 
@@ -46,8 +47,19 @@
       <div class="su-foot">${step ? `<button class="pill-btn" id="suBack">Back</button>` : "<span></span>"}
         <button class="pill-btn accent" id="suNext" ${opts.block ? "disabled" : ""}>${opts.next || "Continue"}</button></div></div>`;
     if ($s("#suBack")) $s("#suBack").onclick = () => { stopPoll(); step--; draw(); };
-    if ($s("#suSkip")) $s("#suSkip").onclick = () => { if (confirm("Skip setup? You can run it again from Settings.")) finish(); };
-    $s("#suNext").onclick = async () => { if (opts.onNext && (await opts.onNext()) === false) return; stopPoll(); step++; draw(); };
+    if ($s("#suSkip")) $s("#suSkip").onclick = async () => {
+      if (await ask({ text: "Skip setup? You can run it again any time from Settings.", ok: "Skip setup" })) finish();
+    };
+    const next = $s("#suNext");
+    next.onclick = async () => {  // one press moves one step: the button locks while the screen saves and the next one loads
+      if (next.dataset.busy) return;
+      next.dataset.busy = "1"; next.disabled = true;
+      const label = next.textContent; next.textContent = opts.onNext ? "Saving…" : "One moment…";
+      let ok = true;
+      try { ok = !opts.onNext || (await opts.onNext()) !== false; } catch (e) { toast(e.message || "Something went wrong. Try again."); ok = false; }
+      if (!ok) { delete next.dataset.busy; next.disabled = false; next.textContent = label; return; }
+      stopPoll(); step++; draw();
+    };
   }
 
   async function draw() {
@@ -157,13 +169,28 @@
   // 4 ─ folders
   async function folders() {
     const f = await api("/api/folders").catch(() => ({ mode: "chosen", folders: [] }));
-    frame(`<h2>Your folders</h2><p class="su-lead">The team saves everything it makes in <b>AI Office Files</b> in your home folder. Give it access to other folders so it can use and edit the files you keep there.</p>
+    if (step !== 4) return;
+    const mine = (f.folders || []).filter((x) => !x.builtin), save = f.files_dir || ((f.folders || [])[0] || {}).path || "";
+    frame(`<h2>Your folders</h2><p class="su-lead">Choose where the team saves what it makes, and which of your folders it can use and edit.</p>
+      <div class="su-box"><b>Your team saves its work in</b><p class="su-path">📁 ${esc(save)}</p>
+        <div class="su-row"><button class="pill-btn" id="suSave">Change…</button></div></div>
       <div class="su-opts"><button class="su-opt ${f.mode !== "all" ? "on" : ""}" data-fmode="chosen"><b>Only folders I choose</b><span>Pick them now or any time later.</span></button>
         <button class="su-opt ${f.mode === "all" ? "on" : ""}" data-fmode="all"><b>All my folders</b><span>The team can open and edit files anywhere in your home folder.</span></button></div>
-      ${f.mode !== "all" ? `<div class="su-row"><button class="pill-btn" id="suChoose">📁 Choose a folder…</button></div>
-        <ul class="su-list">${(f.folders || []).map((x) => `<li>📁 ${esc(x.path)}</li>`).join("")}</ul>` : ""}`);
+      ${f.mode !== "all" ? `<ul class="su-list su-folders">${mine.map((x) => `<li><span>📁 ${esc(x.path)}</span><button class="pill-btn" data-frm="${x.id}">Remove</button></li>`).join("")}</ul>
+        <div class="su-row"><button class="pill-btn" id="suChoose">📁 ${mine.length ? "Add another folder…" : "Choose a folder…"}</button></div>` : ""}`);
+    const busy = (b, t) => { b.disabled = true; b.textContent = t; };
     $$s("[data-fmode]").forEach((b) => b.onclick = async () => { await api("/api/folders/mode", { mode: b.dataset.fmode }).catch(() => {}); folders(); });
-    if ($s("#suChoose")) $s("#suChoose").onclick = async () => { await api("/api/folders/choose", { access: "readwrite" }).catch(() => {}); folders(); };
+    $$s("[data-frm]").forEach((b) => b.onclick = async () => { busy(b, "Removing…"); await api("/api/folders/remove", { id: +b.dataset.frm }).catch(() => {}); folders(); });
+    if ($s("#suChoose")) $s("#suChoose").onclick = async () => {
+      busy($s("#suChoose"), "Choosing… (check for the folder window)");
+      const r = await api("/api/folders/choose", { access: "readwrite" }).catch((e) => ({ error: e.message }));
+      if (r.error) toast(r.error); folders();
+    };
+    $s("#suSave").onclick = async () => {
+      busy($s("#suSave"), "Choosing… (check for the folder window)");
+      const r = await api("/api/files-dir", { choose: true }).catch((e) => ({ error: e.message }));
+      if (r.error) toast(r.error); folders();
+    };
   }
 
   // 5 ─ brand
@@ -180,14 +207,16 @@
       const name = $s("#suBName").value.trim();
       if (!name) { toast("Give your brand a name"); return false; }
       const nb = Object.assign({}, b, { name, about: $s("#suBAbout").value.trim(), audience: $s("#suBAud").value.trim(), video_style: $s("#suBLook").value });
-      await api("/api/brands/save", { brand: nb }).catch(() => {});
-      await load();
+      await api("/api/brands/save", { brand: nb });
+      load();  // refreshes the office behind the setup screens; the next screen doesn't wait for it
     } });
   }
 
   // 6 ─ video maker
   async function videoMaker() {
+    frame(`<h2>The video maker</h2><p class="su-lead">Checking…</p><div class="su-bar busy"><i></i></div>`, { block: true });
     await refresh();
+    if (step !== 6) return;
     const j = st.jobs.video;
     frame(`<h2>The video maker</h2><p class="su-lead">Your team turns ideas into finished videos on this computer. Its parts are a one-time download of about 900 MB.</p>
       ${st.video_ready ? `<div class="su-box ok"><b>✓ The video maker is ready</b></div>` :
