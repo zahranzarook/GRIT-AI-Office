@@ -61,5 +61,17 @@ class StoryTest(unittest.TestCase):
         self.assertNotIn("voice", out[0])
 
 
+    def test_script_without_voiceover_still_makes_narration(self):
+        real = video.ask_json
+        video.ask_json = lambda *a, **k: {}  # the model couldn't pick out the narration
+        try:
+            title, sents, _ = video.narration("Keep bread in a paper bag. Never put it in the fridge. Freeze what you won't eat.",
+                                              False, lambda m: None)
+        finally:
+            video.ask_json = real
+        self.assertEqual(sents[0]["say"], "Keep bread in a paper bag.")
+        self.assertEqual(sents[-1]["beat"], "cta")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -18,7 +18,7 @@ const JOBS = {
   polish: { label: "Polish & save Word", hint: "Gemini expands it, saves a Word file", icon: "✨" },
   email: { label: "Email summary", hint: "Reads your inbox (read-only)", icon: "📬" },
   video: { label: "Make video", hint: "Episode folder → finished MP4 (Matte, Bold captions, Playful shapes or Free)", icon: "🎬" },
-  chat: { label: "Think", hint: "Any custom job using Qwen", icon: "🧠" },
+  chat: { label: "Think", hint: "Any custom job using your local AI model", icon: "🧠" },
 };
 const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
@@ -616,7 +616,7 @@ function editBot(id, preset) {
     <div class="custom-only" ${custom ? "" : "hidden"}>
       <div class="field"><label>Files they make</label><div class="outs">
         ${[["excel", "📊 Excel"], ["numbers", "🍏 Numbers copy"], ["word", "📄 Word"], ["pages", "🍏 Pages copy"]].filter(([k]) => S.health.mac || !["numbers", "pages"].includes(k)).map(([k, l]) => `<label class="out"><input type="checkbox" data-out="${k}" ${b.outputs[k] ? "checked" : ""}> ${l}</label>`).join("")}</div>
-        <span class="hint">Numbers and Pages copies need those free Apple apps on this Mac.</span></div>
+        ${S.health.mac ? `<span class="hint">Numbers and Pages copies need those free Apple apps on this Mac.</span>` : ""}</div>
       <div class="field"><label>Work folder</label><input id="bFolder" value="${esc(b.folder || "")}" placeholder="AI Office Files › Team › (their name)"></div>
     </div>
     <div class="two">
@@ -741,7 +741,7 @@ function styleThumb(id, c) {
     legend: `<i class="st-legend">FOLLOW<br><u>THE STORY</u></i>`,
     grit: `<i class="st-grit">Fix your<br><u style="color:${col || "#A6FF4D"}">website</u></i>`,
     build: `<i class="st-build">❯ npm run ship<br><u style="color:${col || "#7FD49B"}">✓ deployed</u></i>`,
-    stick: `<i class="st-stickh">always broke?</i><svg class="st-stickf" viewBox="-60 -270 120 280"><g fill="none" stroke="#222" stroke-width="8" stroke-linecap="round"><circle cy="-222" r="40" fill="#fbf7ee"/><path d="M0 0V-175M0-150L-55-200M0-150L55-200M0 0L-30 85M0 0L30 85"/></g></svg>`,
+    stick: `<i class="st-stickh">always broke?</i><svg class="st-stickf" viewBox="-70 -270 140 365"><g fill="none" stroke="#222" stroke-width="8" stroke-linecap="round"><circle cy="-222" r="40" fill="#fbf7ee"/><path d="M0 0V-175M0-150L-55-200M0-150L55-200M0 0L-30 85M0 0L30 85"/></g></svg>`,
     clay: `<i class="st-clayh" style="color:${col || "#FF8A5B"}">Save first</i><i class="st-claybean"></i><i class="st-claystage"></i>`,
     board: `<i class="st-boardh">How it works<u style="background:${col || "#2563EB"}"></u></i><i class="st-boardb">💡</i>`,
     kinetic: `<i class="st-kin">STOP<br><u style="background:${col || "#FFD23F"}">WAITING</u><br>START</i>`,
@@ -1087,17 +1087,17 @@ async function openFolders() {
 /* ───────── settings ───────── */
 $("#openSettings").onclick = () => {
   const s = S.settings, h = S.health;
-  const row = (ok, t) => `<div><i class="dot ${ok ? "ok" : "bad"}"></i>${t}</div>`;
+  const row = (ok, t, optional) => `<div><i class="dot ${ok ? "ok" : optional ? "" : "bad"}"></i>${t}</div>`;  // optional extras that are off: a grey dot, not a red one
   openSheet(`<h2>Settings</h2><div class="sub">Everything runs on this computer.</div>
     <div class="health">${row(h.ollama, "Ollama running")}${row(h.model_ok, "Model <b>" + esc(s.model) + "</b> installed")}
       ${row(h.ddgs, "Web search package" + (h.ddgs ? "" : " (using fallback)"))}${row(!!SR, "Voice input (Chrome)")}
-      ${row(h.gemini, h.gemini ? "Gemini connected (optional boost)" : "Gemini not connected (optional boost)")}${row(h.groq, h.groq ? "Groq connected (optional boost)" : "Groq not connected (optional boost)")}${row(h.word, "Word file export")}</div>
+      ${row(h.gemini, h.gemini ? "Gemini connected (optional boost)" : "Gemini not connected (optional boost)", true)}${row(h.groq, h.groq ? "Groq connected (optional boost)" : "Groq not connected (optional boost)", true)}${row(h.word, "Word file export")}</div>
     <div class="field"><label>Gemini API key (free)</label>
       <div class="task-meta"><input id="sGemini" type="password" placeholder="${h.gemini ? "•••••••• saved securely on this computer" : "Paste your key"}"><button class="pill-btn" id="sGemSave">${h.gemini ? "Replace" : "Connect"}</button></div>
       <span class="hint">Get one free at <a href="https://aistudio.google.com/apikey" target="_blank" style="color:#ff8f92">aistudio.google.com/apikey</a> (sign in with Google → Create API key). No card needed. Google may use free-tier prompts to improve its products.</span></div>
     <div class="field"><label>Groq API key (free backup)</label>
       <div class="task-meta"><input id="sGroq" type="password" placeholder="${h.groq ? "•••••••• saved securely on this computer" : "Paste your key"}"><button class="pill-btn" id="sGroqSave">${h.groq ? "Replace" : "Connect"}</button></div>
-      <span class="hint">From <a href="https://console.groq.com/keys" target="_blank" style="color:#ff8f92">console.groq.com/keys</a>. When Gemini's free limit runs out, the team carries on with Groq instead of the small model on your Mac.</span></div>
+      <span class="hint">From <a href="https://console.groq.com/keys" target="_blank" style="color:#ff8f92">console.groq.com/keys</a>. When Gemini's free limit runs out, the team carries on with Groq instead of the local model on your computer.</span></div>
     <div class="two"><div class="field"><label>Office name</label><input id="sOffice" value="${esc(s.office_name || "")}" placeholder="e.g. Sunny Studio"><span class="hint">Shown on the office wall. Add a second line with |, e.g. Sunny Studio | Design team</span></div>
       <div class="field"><label>Your name</label><input id="sUser" value="${esc(s.user_name || "")}" placeholder="What the team calls you"></div></div>
     <div class="field"><label>About your work</label><textarea id="sBiz" placeholder="One or two lines: what you do and who for. The team uses this.">${esc(s.business || "")}</textarea></div>
@@ -1112,7 +1112,7 @@ $("#openSettings").onclick = () => {
       <button class="pill-btn" id="sVoiceTry">▶ Try</button></div><span class="hint">Free natural voices (needs internet). Offline, the Mac's own voice takes over.</span></div>
     <label class="switch"><span>🎙 Keep the mic open after the assistant answers (when you spoke)</span><input type="checkbox" id="sListen" ${s.auto_listen !== false ? "checked" : ""}><span class="k"></span></label>
     <label class="switch"><span>👋 Wake word: say "Hey GRIT" (beta) <small id="wakeStatus" style="opacity:.6">${window.wakeText ? "· " + window.wakeText : ""}</small></span><input type="checkbox" id="sWake" ${s.wake_word !== false ? "checked" : ""}><span class="k"></span></label>
-    <label class="switch"><span>⚡ Fast replies (free Groq/Gemini online; Qwen offline)</span><input type="checkbox" id="sFast" ${s.fast_chat !== false ? "checked" : ""}><span class="k"></span></label>
+    <label class="switch"><span>⚡ Fast replies (free Groq/Gemini online; your local model offline)</span><input type="checkbox" id="sFast" ${s.fast_chat !== false ? "checked" : ""}><span class="k"></span></label>
     <label class="switch"><span>🌐 Internet access (search)</span><input type="checkbox" id="sNet" ${s.internet ? "checked" : ""}><span class="k"></span></label>
     <div class="two"><div class="field"><label>Emails to read</label><input id="sCount" type="number" min="5" max="50" value="${esc(s.email_count)}"></div>
       <div class="field"><label>Ollama URL</label><input id="sUrl" value="${esc(s.ollama_url)}"></div></div>

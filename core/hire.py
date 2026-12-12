@@ -448,7 +448,7 @@ def design(description):
         except Exception:
             continue
     if not raw:
-        raise RuntimeError("I couldn't reach a model to design the hire. Check your internet or Qwen.")
+        raise RuntimeError("I couldn't reach a model to design the hire. Check your internet connection or that your local AI model (%s) is running." % llm.model_label())
     sch = raw.get("schedule") or {}
     bot = {
         "name": safe_name(raw.get("name") or "Sam", 24), "title": str(raw.get("title") or "New hire")[:40].upper(),

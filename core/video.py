@@ -430,7 +430,7 @@ def ask_json(prompt, schema, step=None, local=None):
                 err = e
                 print("Gemini attempt %d failed: %s" % (attempt + 1, e), flush=True)
         if step:
-            step("Gemini failed (%s), using Qwen instead" % str(err)[:90])
+            step("Gemini failed (%s), using %s instead" % (str(err)[:90], llm.model_label()))
     return llm.chat([{"role": "user", "content": prompt}], schema=schema, temperature=0.3, timeout=900)
 
 
@@ -655,11 +655,25 @@ def _narration(script_text, has_voiceover, step):
               "call to action (if the script has none, add: \"%s\"). " % (
                   "Follow %s for more." % brand_name() if b else "Follow for more.") +
               "Also give a short title (max 6 words).\n\nSCRIPT:\n" + script_text[:9000])
-    r = ask_json(prompt, NARRATION_SCHEMA, step)
+    try:
+        r = ask_json(prompt, NARRATION_SCHEMA, step)
+    except Exception as e:  # the model couldn't read it: the plain sentences below still make a video
+        step("Couldn't read the script with the model (%s); using its sentences as they are" % str(e)[:60])
+        r = {}
     sents = [{"beat": (s.get("beat") or "story").lower(), "say": re.sub(r"\s+", " ", s.get("say", "")).strip()}
              for s in r.get("sentences", []) if s.get("say", "").strip()]
     sents = clean_narration(sents)
-    if len(sents) < 3:
+    if len(sents) < 3:  # keep going with what there is: the script's own sentences, without headings and notes
+        plain = re.sub(r"(?m)^\s*(#+.*|[-*•]\s.*|[A-Z][A-Z &/-]{2,}:?\s*)$", " ", script_text)
+        plain = re.sub(r"[*_`>#]+", " ", plain)
+        said = [x.strip() for x in re.split(r"(?<=[.!?])\s+", re.sub(r"\s+", " ", plain)) if len(x.split()) >= 3][:14]
+        sents = clean_narration([{"beat": "story", "say": x} for x in said])
+        if len(sents) >= 2:
+            step("Couldn't find a voice-over section, so the script's own sentences are read out")
+            sents[0]["beat"] = "hook"
+            if not re.search(r"\b(follow|subscribe)\b", sents[-1]["say"], re.I) and not has_voiceover:
+                sents.append({"beat": "cta", "say": "Follow %s for more." % brand_name() if CTX.get("brand") else "Follow for more."})
+            return (r.get("title") or sents[0]["say"][:40]).strip(), sents, {}
         raise RuntimeError("Couldn't find the narration in the script. Put the voice-over text in a .txt file in the episode folder.")
     return (r.get("title") or brand_name()).strip(), sents, {}
 

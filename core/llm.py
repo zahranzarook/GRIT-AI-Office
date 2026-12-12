@@ -1,4 +1,4 @@
-"""Talks to the local Ollama server (Qwen)."""
+"""Talks to the local Ollama server (whichever model the owner chose in Settings)."""
 import json
 import re
 import urllib.error
@@ -90,3 +90,19 @@ def health():
         return {"ollama": True, "models": names, "model_ok": s["model"] in names}
     except Exception:
         return {"ollama": False, "models": [], "model_ok": False}
+
+
+def model_label(tag=None):
+    """The local model's name for messages, e.g. "Qwen 3.5 4B" or "Llama 3.2 3B" (from the catalogue), else the tag."""
+    tag = tag or (store.settings().get("model") or "")
+    try:
+        import json
+        import os
+        cat = json.load(open(os.path.join(os.path.dirname(__file__), "model_catalog.json"), encoding="utf-8"))
+        m = next((x for x in cat.get("models", []) if x.get("tag") == tag), None)
+        if m and m.get("family"):
+            return "%s %sB" % (m["family"], ("%g" % m["params_b"]) if m.get("params_b") is not None else "")
+    except Exception:
+        pass
+    return tag.replace(":", " ") or "the local model"
+

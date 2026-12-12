@@ -733,21 +733,21 @@ def make_reel(text, brand_id, sub):
     notes = []
     started = time.time()
     sub("Writing the %s's files with %s" % (tools.fmt_label(fmt) if fmt and (fmt.get("long") or fmt.get("minutes")) else "reel",
-                                            "Gemini" if use_gemini else "Qwen"))
+                                            "Gemini" if use_gemini else llm.model_label()))
     data = None
     out_of_gemini = False
     for attempt, writer in enumerate([gen, gen if use_gemini else None, qwen if use_gemini else None]):
         if not writer or (attempt == 1 and out_of_gemini):
             continue
         if attempt == 2:
-            sub("Gemini and Groq aren't available right now, so Qwen writes the reel")
+            sub("Gemini and Groq aren't available right now, so %s writes the reel" % llm.model_label())
         try:
             raw = writer(tools.reel_files_prompt(text, b, research, style, fmt), True)
             data = raw if isinstance(raw, dict) else _json(raw)
             if video.voiceover_section(data.get("brief", "")):
                 if attempt == 2:
                     gen, use_gemini = qwen, False  # the voice-over fixes run on Qwen too
-                    notes.append("⚠️ Gemini and Groq were both unavailable, so Qwen wrote this reel.")
+                    notes.append("⚠️ Gemini and Groq were both unavailable, so %s wrote this reel." % llm.model_label())
                 break
         except Exception as e:
             notes.append("⚠️ Attempt %d failed: %s" % (attempt + 1, str(e)[:120]))
@@ -883,7 +883,7 @@ def polish_video(text, brand_id, sub):
     b = store.brand(brand_id)
     research = chain_research()
     gen = (lambda p: gemini.generate(p, 0.5)) if gemini.has_key() else (lambda p: llm.chat([{"role": "user", "content": p}], temperature=0.5, timeout=900))
-    who = "Gemini" if gemini.has_key() else "Qwen"
+    who = "Gemini" if gemini.has_key() else llm.model_label()
     notes = []
     sub("Polishing the script with %s (fact check + flow)" % who)
     try:
