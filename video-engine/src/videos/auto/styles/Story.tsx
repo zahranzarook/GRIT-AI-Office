@@ -331,7 +331,7 @@ const ChatLook: React.FC<P & { info: StoryInfo }> = ({ lines, accent, info }) =>
   const people = info.people || [];
   const other = people.find((p) => p !== info.me) || BRAND || info.title || 'Unknown';
   const solo = people.length < 2;
-  const name = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+  const name = (s: string) => s === s.toUpperCase() ? s.charAt(0) + s.slice(1).toLowerCase() : s;  // SARA → Sara; brand names keep their own case
   const CPR = 27, LH = 56, PAD = 44, GAP = 18, AREA_TOP = 330, AREA_BOT = 1640;
   const hOf = (s: string) => Math.max(1, Math.ceil(s.length / CPR)) * LH + PAD;
   type Item = { kind: 'msg' | 'typing'; L: StoryLine; at: number; h: number };
