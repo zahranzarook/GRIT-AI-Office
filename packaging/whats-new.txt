@@ -1,1 +1,2 @@
 Fixes: the video editor keeps going when the AI model returns a script without a voice-over section (it reads the script's own sentences); the Stick Figure Story preview card shows the whole figure; optional extras in Settings that are off show a grey dot instead of a red one; Text Message videos keep a brand name's own capitals.
+ Messages now name the AI model you actually run (for example "Llama 3.2 3B") instead of always saying Qwen.
