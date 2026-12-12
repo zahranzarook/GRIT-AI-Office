@@ -34,12 +34,14 @@ Write-Host "── The office"
 $Exclude = @("node_modules", "out", "data", ".venv", "dist", ".git", ".github", "tests", "outputs", "__pycache__")
 robocopy $Root "$Stage\app" /E /NFL /NDL /NJH /NJS /XD $Exclude /XF "install.sh" | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "copy failed" } else { $global:LASTEXITCODE = 0 }
-Write-Host "── Compile the product-key code (machine code, not editable text)"
+Write-Host "── Compile the office's code (machine code, not readable text)"
 python -m pip install --quiet --no-cache-dir cython setuptools
-python "$Root\packaging\compile_lock.py" "$Stage\app" windows
-if ($LASTEXITCODE -ne 0) { throw "compiling the product-key code failed" }
-& $Py -c "import sys; sys.path.insert(0, r'$Stage\app'); from core import license; assert license.__file__.endswith('.pyd'), license.__file__; print('compiled lock loads:', license.__file__)"
-if ($LASTEXITCODE -ne 0) { throw "the compiled product-key code doesn't load in the bundled Python" }
+python "$Root\packaging\compile_app.py" "$Stage\app" windows
+if ($LASTEXITCODE -ne 0) { throw "compiling the office's code failed" }
+& $Py "$Root\packaging\check_compiled.py" "$Stage\app"
+if ($LASTEXITCODE -ne 0) { throw "the compiled office doesn't load in the bundled Python" }
+Remove-Item -Force -ErrorAction SilentlyContinue "$Stage\app\packaging\compile_app.py", "$Stage\app\packaging\check_compiled.py", "$Stage\app\packaging\developer_source.py"
+Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$Stage\app\packaging\keys", "$Stage\app\docs", "$Stage\app\CLAUDE.md"
 & $Py -m compileall -q "$Stage\app" | Out-Null
 
 Write-Host "── Installer"

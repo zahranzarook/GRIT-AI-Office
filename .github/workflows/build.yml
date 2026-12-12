@@ -26,6 +26,25 @@ jobs:
       - run: python -m pip install python-docx openpyxl keyring
       - run: python -m unittest discover -s tests -v
 
+  compiled:
+    name: Tests on the machine-code build
+    # The installers ship the office compiled by Cython (packaging/compile_app.py). Some Python that runs fine as text
+    # won't compile, so this builds the same way and runs every test against the compiled copy.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install cython setuptools python-docx openpyxl keyring
+      - name: Compile and test
+        run: |
+          mkdir -p /tmp/compiled
+          tar --exclude=./video-engine --exclude=./.git -cf - . | tar -xf - -C /tmp/compiled
+          python packaging/compile_app.py /tmp/compiled here
+          python packaging/check_compiled.py /tmp/compiled
+          cd /tmp/compiled && python -m unittest discover -s tests -v
+
   mac:
     name: Mac installer (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
@@ -91,7 +110,7 @@ jobs:
   release:
     name: Publish the release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [mac, windows]
+    needs: [mac, windows, compiled]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -114,7 +133,7 @@ jobs:
     # The office checks .../releases/latest/download/latest.json there for new versions.
     # Runs for a version tag, or for a commit on main whose message starts with "Release v" (version from version.json).
     if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v'))
-    needs: [mac, windows]
+    needs: [mac, windows, compiled]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
@@ -124,6 +143,25 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: out
+      - name: Developer licence code (private, for pay.grittech.io/licence/source)
+        # The readable code for Custom mode on a Developer licence goes to THIS (private) repo's release of the same
+        # version, never to the public releases repo. GRIT's payments server fetches it from here (secret
+        # OFFICE_SOURCE_TOKEN in the GRITTECH.IO repo) and sends it only to an active Developer key.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER="$(python3 -c "import json;print(json.load(open('packaging/version.json'))['version'])")"; TAG="v$VER"
+          ZIP="GRIT-AI-Office-$VER-developer-source.zip"
+          python3 packaging/developer_source.py . "$ZIP"
+          for try in 1 2 3; do
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release upload "$TAG" "$ZIP" --clobber --repo "$GITHUB_REPOSITORY" && break
+            else
+              gh release create "$TAG" "$ZIP" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "GRIT AI Office $VER" \
+                --notes "Private build files for $VER (Developer licence code)." --latest=false && break
+            fi
+            sleep 20
+          done
       - name: Upload the installers and latest.json
         run: |
           if [ -z "$GH_TOKEN" ]; then echo "No RELEASES_TOKEN secret: skipping the public release."; exit 0; fi

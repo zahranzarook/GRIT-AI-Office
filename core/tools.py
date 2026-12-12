@@ -4,6 +4,7 @@ import email.header
 import email.utils
 import html
 import imaplib
+import os
 import platform
 import re
 import subprocess
