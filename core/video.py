@@ -430,7 +430,7 @@ def ask_json(prompt, schema, step=None, local=None):
                 err = e
                 print("Gemini attempt %d failed: %s" % (attempt + 1, e), flush=True)
         if step:
-            step("Gemini failed (%s), using Qwen instead" % str(err)[:90])
+            step("Gemini failed (%s), using %s instead" % (str(err)[:90], llm.model_label()))
     return llm.chat([{"role": "user", "content": prompt}], schema=schema, temperature=0.3, timeout=900)
 
 

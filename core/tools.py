@@ -283,7 +283,7 @@ def team_chat(msgs, temperature=0.5, step=None, effort="medium"):
                 return groq.chat(msgs, temperature, effort)
         except Exception as e:
             if step:
-                step("Groq unavailable (%s); Qwen takes over" % str(e)[:50])
+                step("Groq unavailable (%s); %s takes over" % (str(e)[:50], llm.model_label()))
     return llm.chat(msgs, temperature=temperature)
 
 
