@@ -113,21 +113,23 @@ def create(name, parent=""):
     return add(path), path
 
 
-def choose():
+def choose(prompt="Choose a folder for your AI office team"):
     """Open the computer's own folder picker. Returns the chosen path, or "" if cancelled or unavailable."""
     try:
         if IS_MAC:
-            r = subprocess.run(["osascript", "-e", 'POSIX path of (choose folder with prompt '
-                                '"Choose a folder for your AI office team")'], capture_output=True, text=True, timeout=600)
+            # "activate" brings the picker in front of the office window (otherwise it can open hidden behind it)
+            r = subprocess.run(["osascript", "-e", "activate", "-e", 'POSIX path of (choose folder with prompt "%s")' % prompt.replace('"', "'")], capture_output=True, text=True, timeout=600)
             return r.stdout.strip() if r.returncode == 0 else ""
         if IS_WIN:
+            # a hidden top-most owner window keeps the picker in front of the office window
             ps = ("Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; "
-                  "$d.Description = 'Choose a folder for your AI office team'; "
-                  "if ($d.ShowDialog() -eq 'OK') { Write-Output $d.SelectedPath }")
+                  "$d.Description = '" + prompt.replace("'", "") + "'; "
+                  "$o = New-Object System.Windows.Forms.Form -Property @{TopMost=$true; ShowInTaskbar=$false}; "
+                  "if ($d.ShowDialog($o) -eq 'OK') { Write-Output $d.SelectedPath }")
             r = subprocess.run(["powershell", "-NoProfile", "-STA", "-Command", ps], capture_output=True, text=True,
                                timeout=600, creationflags=0x08000000)
             return r.stdout.strip()
-        r = subprocess.run(["zenity", "--file-selection", "--directory", "--title=Choose a folder for your AI office team"],
+        r = subprocess.run(["zenity", "--file-selection", "--directory", "--title=" + prompt],
                            capture_output=True, text=True, timeout=600)
         return r.stdout.strip() if r.returncode == 0 else ""
     except (OSError, subprocess.SubprocessError):

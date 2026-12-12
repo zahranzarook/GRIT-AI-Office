@@ -176,7 +176,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/system":  # hardware + Ollama scan with model advice (?fresh=1 scans again)
             self.send_json(models.advice(fresh=query.get("fresh", ["0"])[0] == "1"))
         elif path == "/api/folders":  # folder access: mode + the office's folders
-            self.send_json({"mode": permissions.mode(), "folders": permissions.folders()})
+            store.settings()  # applies the owner's chosen save folder
+            self.send_json({"mode": permissions.mode(), "folders": permissions.folders(), "files_dir": store.STUDIO_DIR})
         elif path == "/api/license":  # product key: trial, active, or ended
             from core import license
             self.send_json(license.status())
@@ -311,6 +312,19 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/folders/create":
             fl, made = permissions.create(data.get("name", ""), data.get("parent", ""))
             return self.send_json({"mode": permissions.mode(), "folders": fl, "created": made})
+        if path == "/api/files-dir":  # where the team saves its work: {"choose": true} opens the picker, {"reset": true} goes back
+            if data.get("reset"):
+                store.set_files_dir("")
+            else:
+                picked = permissions.choose("Choose where your team saves its work") if data.get("choose") else data.get("path", "")
+                if not picked:
+                    return self.send_json({"files_dir": store.STUDIO_DIR, "picked": ""})
+                try:
+                    store.set_files_dir(picked)
+                except ValueError as e:
+                    return self.send_json({"error": str(e)}, 400)
+            return self.send_json({"files_dir": store.STUDIO_DIR, "picked": store.STUDIO_DIR, "mode": permissions.mode(),
+                                   "folders": permissions.folders()})
         if path == "/api/folders/remove":
             return self.send_json({"mode": permissions.mode(), "folders": permissions.remove(data.get("id", 0))})
         if path == "/api/models/pull":  # the owner pressed Download on a model
@@ -596,6 +610,10 @@ def main():
                 time.sleep(0.2)
             except OSError:
                 break
+    try:
+        store.settings()  # applies the owner's chosen save folder before anything saves
+    except Exception:
+        pass
     try:
         server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     except OSError:

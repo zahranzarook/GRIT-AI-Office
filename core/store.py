@@ -81,11 +81,13 @@ DEFAULT_SETTINGS = {
     "office_3d": True,          # the 3D office in the Office tab (off = just the teams and people)
     "pizza_party": True,        # the pizza party button in the Office tab
     "flow_images": False,      # Google Flow image generation (off: pictures come from free stock libraries)
+    "files_dir": "",            # where the team saves its work (empty: "AI Office Files" in the home folder)
 }
 
 # GRIT Studio › <brand folder> › <subfolder>. Each brand's daily tasks are what Malakian works through at 5 PM.
 # Lives in MyAIWorkspace (macOS blocks background apps from the Desktop); the Desktop has a shortcut to it.
-STUDIO_DIR = os.path.join(os.path.expanduser("~"), "AI Office Files")
+DEFAULT_STUDIO_DIR = os.path.join(os.path.expanduser("~"), "AI Office Files")
+STUDIO_DIR = DEFAULT_STUDIO_DIR  # the owner can move it (Settings › Folders or setup); see _apply_files_dir
 
 # Every day each content brand gets 2 reels: GRIT Studio › <brand> › <date> › <1 - title> (3 files + pictures + video).
 REEL_TASKS = {
@@ -573,7 +575,42 @@ def settings():
         s[k] = _secret(k) or s.get(k) or ""
     if s.get("assistant_name") == "Nova":  # the old default name, saved by earlier versions
         s["assistant_name"] = DEFAULT_SETTINGS["assistant_name"]
+    _apply_files_dir(s.get("files_dir"))
     return s
+
+
+_FILES_DIR_SET = [""]  # the chosen folder last applied, so going back to the default only undoes our own change
+
+
+def _apply_files_dir(path):
+    """Point STUDIO_DIR at the owner's chosen save folder (if it still exists), else back to the default."""
+    global STUDIO_DIR
+    p = os.path.realpath(os.path.expanduser(path)) if path else ""
+    if p and os.path.isdir(p):
+        STUDIO_DIR = _FILES_DIR_SET[0] = p
+    elif _FILES_DIR_SET[0]:
+        if STUDIO_DIR == _FILES_DIR_SET[0]:
+            STUDIO_DIR = DEFAULT_STUDIO_DIR
+        _FILES_DIR_SET[0] = ""
+
+
+def set_files_dir(path):
+    """Save the team's work in another folder from now on. Earlier files stay where they are (nothing is moved).
+    An empty path goes back to "AI Office Files" in the home folder."""
+    p = os.path.realpath(os.path.expanduser(str(path or "").strip())) if str(path or "").strip() else ""
+    if p:
+        if not os.path.isdir(p):
+            raise ValueError("That folder doesn't exist.")
+        if not os.access(p, os.W_OK):
+            raise ValueError("The office can't save in that folder. Pick one you can write to.")
+        if p in (os.path.realpath(os.path.expanduser("~")), os.path.realpath(os.sep)) or os.path.dirname(p) == p:
+            raise ValueError("Pick a folder inside your home folder, not the whole drive or home folder.")
+        if p.startswith(os.path.realpath(APP_DIR)):
+            raise ValueError("Pick a folder outside the app's own files.")
+    db.set_settings({"files_dir": p})
+    db.audit("owner", "settings.files_dir", p or "default")
+    _apply_files_dir(p)
+    return STUDIO_DIR
 
 
 def owner():
