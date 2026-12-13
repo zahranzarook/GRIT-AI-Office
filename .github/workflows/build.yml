@@ -169,13 +169,17 @@ jobs:
           BASE="https://github.com/$PUBLIC_REPO/releases/download/$TAG"
           mkdir -p pub && find out -type f \( -name '*.dmg' -o -name '*.exe' \) -exec cp {} pub/ \;
           python3 - "$VER" "$BASE" > pub/latest.json <<'PY'
-          import json, os, sys
+          import hashlib, json, os, sys
           ver, base = sys.argv[1], sys.argv[2]
           files = os.listdir("pub")
           pick = lambda end: next((base + "/" + f for f in files if f.endswith(end)), "")
+          def digest(end):  # the app checks its download against this before installing it
+              f = next((f for f in files if f.endswith(end)), "")
+              return hashlib.sha256(open("pub/" + f, "rb").read()).hexdigest() if f else ""
           notes = open("packaging/whats-new.txt", encoding="utf-8").read().strip()
           print(json.dumps({"version": ver, "notes": notes, "page": base.rsplit("/download/", 1)[0] + "/tag/" + "v" + ver,
-                            "downloads": {"mac_arm64": pick("mac-arm64.dmg"), "mac_x86_64": pick("mac-x86_64.dmg"), "windows": pick("windows-setup.exe")}}, indent=1))
+                            "downloads": {"mac_arm64": pick("mac-arm64.dmg"), "mac_x86_64": pick("mac-x86_64.dmg"), "windows": pick("windows-setup.exe")},
+                            "sha256": {"mac_arm64": digest("mac-arm64.dmg"), "mac_x86_64": digest("mac-x86_64.dmg"), "windows": digest("windows-setup.exe")}}, indent=1))
           PY
           cat pub/latest.json
           { cat packaging/whats-new.txt; cat packaging/how-to-install.md; } | sed "s/<version>/$VER/g" > notes.md

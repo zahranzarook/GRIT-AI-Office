@@ -34,7 +34,7 @@ def has_module(name):
 
 # When the trial has ended without a product key the office is locked: only these still work
 LOCKED_OK = {"/api/license/activate", "/api/license/remove", "/api/license/release", "/api/license/check", "/api/quit",
-             "/api/maintain/report", "/api/maintain/update",
+             "/api/maintain/report", "/api/maintain/update", "/api/maintain/install",
              "/api/maintain/restart"}
 
 
@@ -436,6 +436,8 @@ class Handler(BaseHTTPRequestHandler):
             if act == "restart":
                 self.send_json({"ok": True})
                 return maintain.restart()
+            if act == "install":  # download the new version and put it in place; the office restarts by itself
+                return self.send_json(maintain.install_update())
             if act == "update":
                 link = maintain.status()["update"]["link"]
                 if not link:
@@ -647,7 +649,7 @@ def main():
     from core import license
     license.start_background()  # renews this computer's product key activation now and then
     maintain.log("Office started · version %s · %s mode" % (maintain.version(), "custom" if maintain.running_custom() else "standard"))
-    threading.Thread(target=maintain.check_updates, daemon=True).start()  # reads one small file: is there a newer version?
+    threading.Thread(target=maintain.keep_checking, daemon=True).start()  # reads one small file every few hours: is there a newer version?
     WINDOW["url"] = url
     wake.focus_window = focus_window
     if store.settings().get("wake_word"): wake.start()   # "Hey GRIT": prepares the offline voice model; the window does the listening

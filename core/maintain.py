@@ -408,6 +408,146 @@ def download_link(latest):
     return d.get(key) or (latest or {}).get("page") or ""
 
 
+# ── installing an update inside the app: download, check, swap, restart ──
+INSTALL = {"state": "", "done": 0, "total": 0, "error": ""}  # state: downloading · ready · restarting · error
+
+
+def app_bundle():
+    """The installed app this office runs from: the .app on a Mac, the install folder on Windows. "" when it runs from source."""
+    if IS_MAC:
+        p = os.path.abspath(OFFICIAL)
+        while p and p != "/" and not p.endswith(".app"):
+            p = os.path.dirname(p)
+        return p if p.endswith(".app") and os.path.isdir(os.path.join(p, "Contents")) else ""
+    if IS_WIN:
+        root = os.path.dirname(os.path.abspath(OFFICIAL))  # {app}\app → {app}
+        return root if os.path.isfile(os.path.join(root, "python", "pythonw.exe")) else ""
+    return ""
+
+
+def can_install():
+    return bool(app_bundle()) and mode_info()["mode"] != "custom"
+
+
+def _expected_hash(latest):
+    key = {"mac": "mac_arm64" if platform.machine() in ("arm64", "aarch64") else "mac_x86_64", "win": "windows"}["mac" if IS_MAC else "win"]
+    return ((latest or {}).get("sha256") or {}).get(key, "")
+
+
+def install_update():
+    """Start downloading the new version in the background. The app swaps itself in and restarts when it's ready."""
+    if INSTALL["state"] in ("downloading", "restarting"):
+        return INSTALL
+    latest = UPDATE.get("latest")
+    link = download_link(latest) if latest and vtuple(latest["version"]) > vtuple(version()) else ""
+    if not link or not link.startswith("https://") or not can_install():
+        INSTALL.update(state="error", error="This copy can't update itself. Download the new version from grittech.io.")
+        return INSTALL
+    INSTALL.update(state="downloading", done=0, total=0, error="")
+    threading.Thread(target=_install, args=(latest, link), daemon=True).start()
+    return INSTALL
+
+
+def _install(latest, link):
+    import hashlib
+    try:
+        folder = os.path.join(HOME, "updates")
+        shutil.rmtree(folder, ignore_errors=True)
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, link.rsplit("/", 1)[-1] or ("update.dmg" if IS_MAC else "setup.exe"))
+        h = hashlib.sha256()
+        req = urllib.request.Request(link, headers={"User-Agent": "GRIT-AI-Office/" + version()})
+        with urllib.request.urlopen(req, timeout=60) as r, open(path, "wb") as f:
+            INSTALL["total"] = int(r.headers.get("Content-Length") or 0)
+            while True:
+                chunk = r.read(1 << 20)
+                if not chunk:
+                    break
+                f.write(chunk)
+                h.update(chunk)
+                INSTALL["done"] += len(chunk)
+        want = _expected_hash(latest)
+        if want and h.hexdigest() != want.lower():
+            raise RuntimeError("the download didn't match the published file, so it wasn't installed")
+        if INSTALL["total"] and INSTALL["done"] < INSTALL["total"]:
+            raise RuntimeError("the download stopped early")
+        script = _prepare_mac(path, folder) if IS_MAC else _prepare_windows(path, folder)
+        log("Update %s downloaded; restarting to install it" % latest.get("version"))
+        INSTALL["state"] = "ready"
+        threading.Timer(2.5, _swap_and_exit, args=(script,)).start()  # the window shows "Restarting…" first
+    except Exception as e:
+        log_error("update", e)
+        INSTALL.update(state="error", error="Couldn't install the update: %s." % (str(e)[:160] or "unknown problem"))
+
+
+def _prepare_mac(dmg, folder):
+    """Copy the new app out of the disk image next to the current one now, so the swap after quitting is instant."""
+    dest = app_bundle()
+    new = dest + ".new"
+    mnt = os.path.join(folder, "mnt")
+    os.makedirs(mnt, exist_ok=True)
+    subprocess.run(["hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mnt, dmg],
+                   check=True, capture_output=True, timeout=180)
+    try:
+        apps = [x for x in os.listdir(mnt) if x.endswith(".app")]
+        if not apps:
+            raise RuntimeError("the download has no app inside")
+        shutil.rmtree(new, ignore_errors=True)
+        r = subprocess.run(["ditto", os.path.join(mnt, apps[0]), new], capture_output=True, timeout=600)
+        if r.returncode:
+            raise RuntimeError("couldn't copy the new version into %s (%s)" % (os.path.dirname(dest), (r.stderr or b"").decode("utf-8", "ignore")[:80].strip()))
+    finally:
+        subprocess.run(["hdiutil", "detach", mnt, "-quiet", "-force"], capture_output=True, timeout=60)
+    subprocess.run(["xattr", "-dr", "com.apple.quarantine", new], capture_output=True, timeout=60)
+    script = os.path.join(folder, "swap.sh")
+    q = lambda x: "'" + x.replace("'", "'\\''") + "'"
+    with open(script, "w") as f:
+        f.write("#!/bin/sh\n# GRIT AI Office update: wait for the office to close, put the new version in place, start it again\n"
+                "P=%d; n=0\n"
+                "while kill -0 $P 2>/dev/null && [ \"$(ps -o stat= -p $P | cut -c1)\" != Z ] && [ $n -lt 200 ]; do sleep 0.3; n=$((n+1)); done\n"
+                "DEST=%s; NEW=%s; OLD=\"$DEST.old\"\n"
+                "rm -rf \"$OLD\"\n"
+                "if mv \"$DEST\" \"$OLD\" && mv \"$NEW\" \"$DEST\"; then rm -rf \"$OLD\"; else [ -d \"$DEST\" ] || mv \"$OLD\" \"$DEST\"; fi\n"
+                "exec \"$DEST/Contents/Resources/python/bin/python3\" \"$DEST/Contents/Resources/app/packaging/launcher.py\" --restart\n"
+                % (os.getpid(), q(dest), q(new)))
+    os.chmod(script, 0o755)
+    return ["/bin/sh", script]
+
+
+def _prepare_windows(setup, folder):
+    root = app_bundle()
+    script = os.path.join(folder, "swap.ps1")
+    q = lambda x: "'" + x.replace("'", "''") + "'"
+    with open(script, "w", encoding="utf-8") as f:
+        f.write("# GRIT AI Office update: wait for the office to close, install the new version quietly, start it again\n"
+                "Wait-Process -Id %d -ErrorAction SilentlyContinue\n"
+                "Start-Sleep -Milliseconds 500\n"
+                "Start-Process -FilePath %s -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS' -Wait\n"
+                "Start-Process -FilePath %s -ArgumentList ('\"' + %s + '\"'),'--restart' -WorkingDirectory %s\n"
+                % (os.getpid(), q(setup), q(os.path.join(root, "python", "pythonw.exe")),
+                   q(os.path.join(root, "app", "packaging", "launcher.py")), q(os.path.join(root, "app"))))
+    return ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script]
+
+
+def _swap_and_exit(cmd):
+    INSTALL["state"] = "restarting"
+    kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "cwd": HOME}
+    if IS_WIN:
+        kw["creationflags"] = 0x00000008 | 0x00000200 | 0x08000000  # detached, own group, no console window
+    else:
+        kw["start_new_session"] = True
+    subprocess.Popen(cmd, **kw)
+    threading.Timer(0.4, lambda: os._exit(0)).start()
+
+
+def keep_checking():
+    """The office stays open for days (scheduled teams), so look for a new version every few hours, not only at start."""
+    shutil.rmtree(os.path.join(HOME, "updates"), ignore_errors=True)  # the last update's download, once it's installed
+    while True:
+        check_updates()
+        time.sleep(3 * 3600 + 60)
+
+
 def _developer_allowed():
     try:
         from core import license
@@ -426,7 +566,8 @@ def status():
         "custom_folder": CUSTOM if m["mode"] == "custom" else "", "snapshots": snapshots() if m["mode"] == "custom" else [],
         "agents": agents(), "update": {"available": newer, "version": (latest or {}).get("version", ""),
                                         "notes": (latest or {}).get("notes", ""), "link": download_link(latest) if newer else "",
-                                        "error": UPDATE.get("error", ""), "checked": bool(UPDATE.get("checked"))},
+                                        "error": UPDATE.get("error", ""), "checked": bool(UPDATE.get("checked")),
+                                        "can_install": can_install(), "install": dict(INSTALL)},
         "support_email": _vfile().get("support_email") or "",
         "buy_url": _vfile().get("buy_url") or "https://grittech.io",
         "developer_allowed": _developer_allowed(),

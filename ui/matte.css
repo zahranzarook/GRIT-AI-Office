@@ -269,3 +269,4 @@ a.pill-btn{text-decoration:none}
 .acc-btns{margin-left:auto;display:flex;gap:6px}
 .inbox-acc{margin:0 0 16px}
 .inbox-list summary{cursor:pointer;opacity:.75;margin:6px 0}
+.mt-prog{height:8px;border-radius:6px;background:rgba(127,127,127,.2);overflow:hidden;margin-top:12px}.mt-prog i{display:block;height:100%;background:var(--accent,#83A94B);transition:width .4s}
