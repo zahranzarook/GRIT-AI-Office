@@ -421,7 +421,7 @@ class Handler(BaseHTTPRequestHandler):
             from core import db as _db
             _db.audit("owner", "factory.reset")
             self.send_json({"ok": True})
-            factory.reset(keep_key=bool(data.get("keep_key", True)), files=bool(data.get("files", True)), model=bool(data.get("model")))
+            factory.reset(files=bool(data.get("files", True)), model=bool(data.get("model")))
             return
         if path.startswith("/api/maintain/"):  # Settings › Developer and updates: all owner-pressed buttons
             from core import maintain
