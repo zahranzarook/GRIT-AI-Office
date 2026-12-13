@@ -526,10 +526,17 @@ class Handler(BaseHTTPRequestHandler):
             st = data.get("style") or {}
             if not str(st.get("name") or "").strip():
                 return self.send_json({"error": "Give your style a name."}, 400)
-            if st.get("base") not in [x[0] for x in store.VIDEO_STYLES]:
-                st["base"] = "matte"
-            st["id"] = st.get("id") or store.new_id("style")
-            st = {k: str(st.get(k) or "").strip()[:600] for k in ("id", "name", "base", "accent", "bg", "ink", "font", "notes")}
+            if st.get("direction"):  # the owner's own written direction: the video director follows it exactly
+                if not str(st.get("direction") or "").strip():
+                    return self.send_json({"error": "Write your video direction."}, 400)
+                st["id"] = st.get("id") or store.new_id("style")
+                st = dict({k: str(st.get(k) or "").strip()[:200] for k in ("id", "name")},
+                          direction=str(st.get("direction") or "").strip()[:8000])
+            else:
+                if st.get("base") not in [x[0] for x in store.VIDEO_STYLES]:
+                    st["base"] = "matte"
+                st["id"] = st.get("id") or store.new_id("style")
+                st = {k: str(st.get(k) or "").strip()[:600] for k in ("id", "name", "base", "accent", "bg", "ink", "font", "notes")}
             items = [x for x in store.settings().get("custom_styles") or [] if x.get("id") != st["id"]] + [st]
             store.save_settings({"custom_styles": items})
             return self.send_json({"custom_styles": items, "id": "custom:" + st["id"]})
@@ -560,10 +567,17 @@ class Handler(BaseHTTPRequestHandler):
             accounts = [a for a in store.settings()["email_accounts"] if a["user"] != user]
             store.save_settings({"email_accounts": accounts})
             return self.send_json({"ok": True, "accounts": accounts})
+        if path == "/api/email/folder":  # an account's own folder of dated summaries
+            acc = next((a for a in store.settings().get("email_accounts") or [] if a["user"] == data.get("user")), None)
+            if not acc:
+                return self.send_json({"error": "That email account isn't connected."}, 404)
+            f = tools.inbox_folder(acc)
+            os.makedirs(f, exist_ok=True)
+            return self.send_json({"path": f})
         if path == "/api/email/summary":
             def job(step):
-                summary, mails = tools.summarize_emails(data.get("instruction", ""), step=step)
-                return {"text": summary, "emails": mails}
+                summary, mails, parts = tools.summarize_emails(data.get("instruction", ""), step=step, account=data.get("account", ""))
+                return {"text": summary, "emails": mails, "accounts": parts}
             return self.send_json({"job": agent.start_job("email", job)})
 
         self.send_error(404)

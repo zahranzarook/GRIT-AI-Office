@@ -778,25 +778,45 @@ function editBot(id, preset) {
   if (id) $("#bDel").onclick = async () => { if (!(await ask({ text: `Delete ${b.name}?`, ok: "Delete", danger: true }))) return; await api("/api/bots/delete", { id }); closeSheet(); load(); };
 }
 
+/* who each starter teammate is, what they hand back, and an example job (hires use their own role and task) */
+const BOT_ABOUT = {
+  manager: ["Checks the team's drafts for quality and gives you short, honest reports on what's done and what isn't.", "A short report or a reviewed draft with notes.", "Review this caption and tell me what to fix: …"],
+  researcher: ["Searches the web, reads the best sources and sums up the key facts, numbers and links.", "A clear summary with the facts and source links, saved as a file.", "Find the latest prices for sourdough classes in Dubai"],
+  writer: ["Writes posts, articles and video scripts in your brand's voice, from a topic or from research.", "A ready-to-post draft, saved as a file.", "Write a 40-second Reel script on 3 ways to keep bread fresh"],
+  planner: ["Turns rough notes, meeting notes and voice-note text into clean notes: summary, decisions and action items.", "Tidy notes saved as a Word document.", "Paste your rough notes here…"],
+  inbox: ["Writes a separate, personal outreach email for each lead in your leads sheet.", "Email drafts saved in your folder (nothing is sent).", "Write outreach emails to the new leads offering a free tasting"],
+  data: ["Finds businesses that match your target from public web pages and adds them to a leads spreadsheet.", "An Excel sheet of leads with website, phone, email and area.", "Find 20 cafés in Sharjah that don't have a website"],
+  creative: ["Turns an approved script into a full video brief: what's said and shown in every scene, plus captions.", "A Word video brief, ready for the video editor.", "Make a video brief from this script: …"],
+  editor: ["Makes a finished video from a description, a script, or a folder of your pictures and clips.", "A finished video file in the brand's folder.", "Make a 30-second video about our new cinnamon rolls"],
+  support: ["Drafts friendly, accurate replies and FAQs to customer messages, from your own documents and notes.", "Reply drafts saved as a Word document.", "Reply to this customer asking about delivery times: …"],
+};
+function botAbout(b) {
+  const a = BOT_ABOUT[b.id];
+  if (a) return { about: a[0], out: a[1], ex: a[2] };
+  const role = (b.role || "").replace(/^You are [^,.]+[,.]\s*(the team's [^.]+?\.\s*)?/i, "").split(/(?<=\.)\s/)[0] || b.task || "";
+  return { about: role || "Does the job described in their settings.", out: "Their result, saved in their work folder.", ex: (b.task || "").slice(0, 90) || "Describe the job…" };
+}
 async function runBotSheet(id, preset = "", solo = false) {
-  const b = botById(id);
-  openSheet(`<h2>${esc(b.emoji)} ${esc(b.name)}</h2><div class="sub">${b.tool === "video" ? "Make a video on its own: describe it, or pick a folder of your script, pictures and clips. Then choose a look." : "Each bot passes its work to the next one."}</div>
+  const b = botById(id), A = botAbout(b);
+  openSheet(`<h2>${esc(b.emoji)} ${esc(b.name)}${b.title ? ` <span class="tag">${esc(b.title.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()))}</span>` : ""}</h2>
+    <div class="bot-about"><p>${esc(A.about)}</p><p class="hint"><b>You get:</b> ${esc(A.out)}</p></div>
+    <div class="sub">${b.tool === "video" ? "An individual run: describe the video, or pick a folder of your script, pictures and clips, choose a look and press Start." : `An individual run: ${esc(b.name)} starts as soon as you press Start and hands you the result. To pass work from person to person, run a team instead.`}</div>
     ${b.tool === "video" ? `<div class="field"><label>Folder</label><div class="vf-pick"><span id="vfPath" class="vf-path">No folder chosen</span><button class="pill-btn" id="vfChoose">Choose folder…</button></div>
         <span class="hint">The editor uses what's inside: your script, voice-over, pictures and clips.</span></div>
       <div class="field"><label>How should the editor work?</label><div class="seg"><button data-vmode="look" class="on">🎬 Make a video in a look</button><button data-vmode="open">✍️ Open: do exactly what I write</button></div></div>
       <div class="field" id="vLookF"><label>Look</label><select id="rLook"><option value="">The brand's own look</option>
         ${(S.video_styles || []).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}
-        ${(S.settings.custom_styles || []).map(c => `<option value="custom:${esc(c.id)}">${esc(c.name)} (your look)</option>`).join("")}</select></div>` : ""}
-    <div class="field"><label id="rInLabel">${b.tool === "research_write" ? "Topic (optional — if empty, the team picks one from the brand's usual brief)" : b.tool === "video" ? "No folder? Just describe the video. With a folder: anything to add, or the script if it has none." : "Extra input (optional)"}</label><textarea id="rIn" placeholder="${b.tool === "research_write" ? "e.g. why every small café needs a website" : b.tool === "video" ? "e.g. keep it under 40 seconds, use the photos in order, end on the logo" : "Anything to add for this run"}">${esc(preset)}</textarea></div>
+        ${(S.settings.custom_styles || []).map(c => `<option value="custom:${esc(c.id)}">${esc(c.name)} (${c.direction ? "your direction" : "your look"})</option>`).join("")}</select></div>` : ""}
+    <div class="field"><label id="rInLabel">${b.tool === "research_write" ? "Topic (optional — if empty, the team picks one from the brand's usual brief)" : b.tool === "video" ? "No folder? Just describe the video. With a folder: anything to add, or the script if it has none." : `Give ${esc(b.name)} a job`}</label><textarea id="rIn" placeholder="${b.tool === "research_write" ? "e.g. why every small café needs a website" : b.tool === "video" ? "e.g. keep it under 40 seconds, use the photos in order, end on the logo" : "e.g. " + esc(A.ex)}">${esc(preset)}</textarea>${b.tool !== "video" && b.tool !== "research_write" ? `<span class="hint">${esc(b.name)} treats this as the job for this run. Leave it empty and they do their usual job.</span>` : ""}</div>
     ${b.tool === "research_write" ? `<div class="field"><label>Brand</label><select id="rBrand">
       ${S.brands.map(x => `<option value="${esc(x.id)}" ${x.id === b.brand ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
       <span class="hint">The whole team works for this brand: research, script, files and the video, in the brand's own style.</span></div>` : ""}
     ${b.tool === "agent" ? `<div class="field"><label>Brand</label><select id="rHireBrand">
       <option value="">— none —</option>
       ${S.brands.map(x => `<option value="${esc(x.id)}" ${x.id === b.brand ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
-      <span class="hint">${esc(b.name)} works for this brand on this run: its services, audience and voice.</span></div>` : ""}
+      <span class="hint">Which business is this for? ${esc(b.name)} uses its services, audience and voice.</span></div>` : ""}
     ${b.tool === "video" ? `<label class="switch" id="vOwnF"><span>🖼 Use only my pictures and clips in the folder (no internet search)</span><input type="checkbox" id="rOwnPics" checked><span class="k"></span></label>` : ""}
-    ${b.next ? `<label class="switch"><span>Only ${esc(b.name)} (don't hand off)</span><input type="checkbox" id="rSolo" ${solo ? "checked" : ""}><span class="k"></span></label>` : ""}
+    ${b.next ? `<label class="switch"><span>Only ${esc(b.name)} (don't pass it to the next person)</span><input type="checkbox" id="rSolo" ${solo ? "checked" : ""}><span class="k"></span></label>` : ""}
     <div class="sheet-actions"><button class="pill-btn accent" id="rGo">${"Start"}</button></div><div id="rOut"></div>`);
   let vFolder = "", vMode = "look";
   if (b.tool === "video") {
@@ -893,16 +913,18 @@ function brandGuide(id) {
     if ($("#gTeam")) makeTeam = $("#gTeam").checked;
   };
   const styleCards = () => [...(S.video_styles || []).map(s => ({ id: s.id, name: s.name, about: s.looks, best: s.best, thumb: styleThumb(s.id) })),
-    ...(S.settings.custom_styles || []).map(c => ({ id: "custom:" + c.id, name: c.name, about: c.notes || "Your own look", best: "Built on " + ((S.video_styles || []).find(x => x.id === c.base) || {}).name, thumb: styleThumb(c.base, c), custom: true }))]
+    ...(S.settings.custom_styles || []).map(c => c.direction
+      ? ({ id: "custom:" + c.id, name: c.name, about: c.direction.slice(0, 110) + (c.direction.length > 110 ? "…" : ""), best: "Your own direction", thumb: `<span class="st-thumb st-add">✍️</span>`, custom: true })
+      : ({ id: "custom:" + c.id, name: c.name, about: c.notes || "Your own look", best: "Built on " + ((S.video_styles || []).find(x => x.id === c.base) || {}).name, thumb: styleThumb(c.base, c), custom: true }))]
     .map(s => `<button class="st-card ${s.id === (b.video_style || "") ? "on" : ""}" data-st="${esc(s.id)}">${s.thumb}<b>${esc(s.name)}</b><small>${esc(s.about)}</small><em>Best for: ${esc(s.best || "")}</em></button>`).join("")
-    + `<button class="st-card add" id="gNewStyle"><span class="st-thumb st-add">＋</span><b>Create your own</b><small>Start from any look, then pick your colours and font, and describe it in your own words.</small></button>`;
+    + `<button class="st-card add" id="gNewStyle"><span class="st-thumb st-add">＋</span><b>Write your own direction</b><small>Paste a detailed video direction. The video director follows it exactly, with no other rules.</small></button>`;
   const body = () => {
     if (step === 0) return `<div class="field"><label>Name of your page or brand</label><input id="gName" value="${esc(b.name)}" placeholder="e.g. Sunny Bakes"></div>
       <div class="field"><label>What you do, in a line or two</label><textarea id="gAbout" rows="3" placeholder="e.g. A small bakery in Dubai making sourdough and cakes to order.">${esc(b.about)}</textarea></div>
       <div class="field"><label>Website or page link (optional)</label><input id="gWeb" value="${esc(b.website || "")}" placeholder="e.g. sunnybakes.com"></div>
       <div class="field"><label>Logo (optional)</label><div class="logo-pick">${b.logo ? `<img src="/api/logo?t=${window.GRIT_TOKEN}&path=${encodeURIComponent(b.logo)}" alt="">` : `<span class="nologo">No logo</span>`}
         <label class="pill-btn">Choose picture…<input type="file" id="gLogo" accept=".png,.jpg,.jpeg,.webp" hidden></label>${b.logo ? `<button class="act" id="gLogoX">Remove</button>` : ""}</div>
-        <span class="hint">Shown at the end of videos in the gold styles.</span></div>`;
+        <span class="hint">Every video ends on a short card with your logo, name and link. The gold looks close on it as a gold emblem.</span></div>`;
     if (step === 1) return `<div class="field"><label>Who it's for</label><textarea id="gAud" rows="3" placeholder="e.g. Busy parents and office workers nearby who want fresh bread without the supermarket.">${esc(b.audience)}</textarea></div>
       <div class="field"><label>How it sounds</label><div class="chips">${TONES.map(t => `<button class="chip ${(b.voice || "").toLowerCase().includes(t.toLowerCase()) ? "on" : ""}" data-tone="${t}">${t}</button>`).join("")}</div>
         <input id="gVoice" value="${esc(b.voice)}" placeholder="Pick a few above, or write your own" style="margin-top:8px"></div>`;
@@ -957,24 +979,19 @@ function brandGuide(id) {
   draw();
 }
 
-function styleForm(done) {
-  const FONTS = [["Inter, system-ui, sans-serif", "Clean (Inter)"], ["'SF Pro Display', Inter, system-ui, sans-serif", "Modern"], ["Georgia, 'Times New Roman', serif", "Classic serif"],
-    ["'JetBrains Mono', Menlo, monospace", "Code"], ["'Arial Black', Impact, sans-serif", "Heavy"], ["'Comic Sans MS', 'Chalkboard SE', cursive", "Playful"]];
-  $("#gStyleForm").innerHTML = `<div class="st-form"><h3>Your own look</h3>
-    <div class="two"><div class="field"><label>Name</label><input id="sfName" placeholder="e.g. Sunny pastel"></div>
-      <div class="field"><label>Start from</label><select id="sfBase">${(S.video_styles || []).filter(s => s.id !== "free").map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")}</select></div></div>
-    <div class="three"><div class="field"><label>Accent</label><input type="color" id="sfAcc" value="#ff6b5a"></div>
-      <div class="field"><label>Background</label><input type="color" id="sfBg" value="#fff7ef"></div>
-      <div class="field"><label>Text</label><input type="color" id="sfInk" value="#2b2118"></div></div>
-    <div class="field"><label>Font</label><select id="sfFont">${FONTS.map(([v, n]) => `<option value="${esc(v)}">${n}</option>`).join("")}</select></div>
-    <div class="field"><label>Describe the look in your words (optional)</label><textarea id="sfNotes" rows="2" placeholder="e.g. soft pastel, rounded shapes, cosy bakery mood, lots of close-ups"></textarea>
-      <span class="hint">Colours and font apply to Clean motion, Bold captions, Playful shapes and Auto. The other looks keep their own colours.</span></div>
-    <div class="sheet-actions"><button class="pill-btn accent" id="sfSave">Save my look</button></div></div>`;
+function styleForm(done) {  // the owner's own look: a written video direction, followed word for word
+  $("#gStyleForm").innerHTML = `<div class="st-form"><h3>Your video direction</h3>
+    <div class="field"><label>Name</label><input id="sfName" placeholder="e.g. Sunny Bakes promo"></div>
+    <div class="field"><label>Paste or write your direction</label><textarea id="sfDir" rows="12" placeholder="Describe the video exactly as you want it, like a brief to a video editor. For example:
+
+Vertical 9:16, 30–40 seconds. Open on a close-up of fresh bread with the hook in huge white bold text. Fast cuts on every sentence, upbeat music, a pop sound on each new word. Background #FFF4E6, accent #E8590C. Show the price big with a bounce. End on the logo with 'Order today'."></textarea>
+      <span class="hint">The video director follows this exactly, with your brand's usual rules switched off for videos in this look. Name a look (e.g. whiteboard, kinetic type, text messages, stick figures) to use it; write colours as #RRGGBB.</span></div>
+    <div class="sheet-actions"><button class="pill-btn accent" id="sfSave">Save my direction</button></div></div>`;
   $("#sfSave").onclick = async () => {
-    const st = { name: $("#sfName").value.trim(), base: $("#sfBase").value, accent: $("#sfAcc").value, bg: $("#sfBg").value, ink: $("#sfInk").value,
-      font: $("#sfFont").value, notes: $("#sfNotes").value.trim() };
-    if (!st.name) return toast("Give your look a name");
-    const r = await api("/api/video/styles/save", { style: st }); toast("Look saved"); done(r.id);
+    const st = { name: $("#sfName").value.trim(), direction: $("#sfDir").value.trim() };
+    if (!st.name) return toast("Give it a name");
+    if (st.direction.length < 20) return toast("Write your video direction (a few sentences at least)");
+    try { const r = await api("/api/video/styles/save", { style: st }); toast("Direction saved"); done(r.id); } catch (e) { toast(e.message); }
   };
   $("#gStyleForm").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -1067,14 +1084,18 @@ $("#ruleSayGo").onclick = async () => {
 };
 
 /* ───────── inbox ───────── */
-function renderAccounts() {
+function renderAccounts() {  // each email account is its own folder: its own summary, saved with the date
   const accs = S.settings.email_accounts || [];
   $("#accounts").innerHTML = accs.map(a => `<div class="account"><span class="av">${esc((a.label || a.user)[0].toUpperCase())}</span>
-    <div><b>${esc(a.label)}</b><small>${esc(a.user)}</small></div><button class="act" data-rm="${esc(a.user)}">Remove</button></div>`).join("")
+    <div><b>${esc(a.label || a.user)}</b><small>${esc(a.user)}</small></div>
+    <div class="acc-btns"><button class="act" data-accsum="${esc(a.user)}">Summarise</button><button class="act" data-accdir="${esc(a.user)}" title="Open this account's summaries folder">📁</button><button class="act" data-rm="${esc(a.user)}">Remove</button></div></div>`).join("")
     + `<button class="pill-btn" id="addAcc" style="align-self:flex-start">+ Add email account</button>`;
   $$("[data-rm]").forEach(b => b.onclick = async () => { if (!(await ask({ text: "Remove " + b.dataset.rm + "?", ok: "Remove" }))) return; await api("/api/email/remove", { user: b.dataset.rm }); load(); });
+  $$("[data-accsum]").forEach(b => b.onclick = () => summariseInbox(b.dataset.accsum));
+  $$("[data-accdir]").forEach(b => b.onclick = () => api("/api/email/folder", { user: b.dataset.accdir }).then(r => api("/api/open", { path: r.path })).catch(e => toast(e.message)));
   $("#addAcc").onclick = addAccount;
   $("#summarise").disabled = !accs.length;
+  $("#summarise").textContent = accs.length > 1 ? "Summarise all" : "Summarise";
 }
 function addAccount() {
   openSheet(`<h2>Add email account</h2><div class="sub">Read-only access. The password is stored in your Mac's Keychain, not in a file.</div>
@@ -1098,17 +1119,23 @@ function addAccount() {
 function mailList(mails) {
   return mails.map((m, i) => `<div class="mail"><small>${esc(m.date.slice(0, 16))}</small><span class="n">#${i + 1}</span><b>${esc(m.from)}</b><div>${esc(m.subject)}</div><p>${esc(m.snippet)}</p></div>`).join("");
 }
-$("#summarise").onclick = async () => {
+async function summariseInbox(account = "") {
   const out = $("#inboxOut"), btn = $("#summarise");
   btn.disabled = true; out.innerHTML = `<div class="msg bot" style="max-width:100%"><div class="thinking"><div class="step">Connecting</div></div></div>`;
   try {
-    const { job } = await api("/api/email/summary", {});
+    const { job } = await api("/api/email/summary", { account });
     const r = await waitJob(job, steps => { $(".thinking", out).innerHTML = steps.map(s => `<div class="step">${esc(s)}</div>`).join(""); });
-    out.innerHTML = `<div class="msg bot" style="max-width:100%">${md(r.text)}<div class="actions"></div></div><div class="section-head small"><h3>Latest emails</h3></div>${mailList(r.emails)}`;
-    addAct($(".actions", out), "Speak", ICON.speak, () => speak(r.text, true));
+    const parts = r.accounts || [{ label: "Inbox", text: r.text, emails: r.emails }];
+    out.innerHTML = parts.map((p, k) => `<div class="inbox-acc">
+      <div class="section-head small"><h3>📁 ${esc(p.label)}</h3>${p.path ? `<button class="act" data-sumfile="${k}">Show saved summary</button>` : ""}</div>
+      ${p.error && !p.text ? `<div class="msg bot err" style="max-width:100%">⚠️ ${esc(p.error)}</div>` : `<div class="msg bot" style="max-width:100%">${md(p.text)}<div class="actions" data-acts="${k}"></div></div>`}
+      ${(p.emails || []).length ? `<details class="inbox-list"><summary>${p.emails.length} latest emails</summary>${mailList(p.emails)}</details>` : ""}</div>`).join("");
+    parts.forEach((p, k) => { const a = $(`[data-acts="${k}"]`, out); if (a) addAct(a, "Speak", ICON.speak, () => speak(p.text, true)); });
+    $$("[data-sumfile]", out).forEach(b => b.onclick = () => api("/api/open", { path: parts[+b.dataset.sumfile].path, reveal: true }));
   } catch (e) { out.innerHTML = `<div class="msg bot err" style="max-width:100%">⚠️ ${esc(e.message)}</div>`; }
   btn.disabled = false;
-};
+}
+$("#summarise").onclick = () => summariseInbox("");
 
 /* ───────── this computer & AI models (Phase 1: scan + honest model advice + owner-started downloads) ───────── */
 const FIT = { comfortable: "Runs well", tight: "Just fits", split: "Runs, but slowly", no: "Too big", unknown: "Unknown" };
@@ -1257,7 +1284,7 @@ $("#openSettings").onclick = () => {
     <div class="two"><div class="field"><label>Unsplash key (free)</label><input id="sUnsplash" type="password" value="${esc(s.unsplash_key || "")}" placeholder="unsplash.com/developers"></div>
       <div class="field"><label>Pixabay key (free)</label><input id="sPixabay" type="password" value="${esc(s.pixabay_key || "")}" placeholder="pixabay.com/api/docs"></div></div>
     <span class="hint" style="display:block;margin:-6px 0 12px">The video editor finds every picture as a free stock photo. These two keys add the best libraries for modern scenes; without them it uses Openverse and Wikimedia Commons.</span>
-    <div class="field"><label>Polish prompt (Gemini & ChatGPT)</label><textarea id="sPolish" style="min-height:110px">${esc(s.polish_prompt)}</textarea><span class="hint">Keep {brand} and {text} in it.</span></div>
+    <div class="field"><label>Polish prompt (Gemini & ChatGPT)</label><textarea id="sPolish" style="min-height:110px" placeholder="Write how you want drafts polished, e.g. Make it shorter and punchier for Instagram. Leave empty to use the built-in polish.">${esc(s.polish_prompt || "")}</textarea><span class="hint">Optional. Write {brand} where the brand details should go and {text} where the draft goes; otherwise the draft is added at the end.</span></div>
     <div class="field"><label>Saved outputs</label><div class="hint">${esc(S.outputs_dir)}</div></div>
     <div class="sheet-actions"><button class="pill-btn" id="sClear">Clear chat</button><button class="pill-btn accent" id="sSave">Save</button></div>`);
   $("#sGemSave").onclick = async () => {
@@ -1498,7 +1525,8 @@ function render3d(force) {
     [["#officeScene", false], ["#meetScene", true]].forEach(([sel, meeting]) => {
       const host = $(sel); if (!host) return;
       host.innerHTML = `<div class="office3d ${meeting ? "o3d-meet" : ""}"></div>`; host._key = "3d";
-      O.mount($(".office3d", host), meeting ? crew3d(true) : crewList, { meeting, sign: !meeting && d ? `${d.name} | ${office}` : S.settings.office_name || "My AI Office", onClick: id => runBotSheet(id) });
+      const inst = O.mount($(".office3d", host), meeting ? crew3d(true) : crewList, { meeting, sign: !meeting && d ? `${d.name} | ${office}` : S.settings.office_name || "My AI Office", onClick: id => runBotSheet(id) });
+      warm3d(inst, meeting);
     });
     Object.keys(crew).forEach(id => delete crew[id]);
   }
@@ -1506,6 +1534,15 @@ function render3d(force) {
   return true;
 }
 window.addEventListener("office3d-ready", () => { if (S.bots && officeOn()) render3d(true); });
+/* The meeting room is built while it's hidden, so its first frame used to compile every shader at the moment Meeting
+   was pressed (a visible stall). Compile both rooms in idle time instead, and draw the meeting room at a lighter
+   resolution: it's a small view, and it halves the work on Retina screens. */
+function warm3d(inst, meeting) {
+  if (!inst || !inst.renderer) return;
+  try { if (meeting) { inst.renderer.setPixelRatio(Math.min(1.25, window.devicePixelRatio || 1)); inst.resize && inst.resize(); } } catch (e) {}
+  const go = () => { try { inst.renderer.compile(inst.scene, inst.camera); inst.renderer.render(inst.scene, inst.camera); } catch (e) {} };  // one hidden frame uploads its textures too
+  (window.requestIdleCallback || (f => setTimeout(f, 300)))(go, { timeout: 2000 });
+}
 
 function officeOn() { return S.settings.office_3d !== false; }
 function applyOfficePrefs() {

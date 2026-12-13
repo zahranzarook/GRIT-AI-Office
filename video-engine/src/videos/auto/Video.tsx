@@ -26,6 +26,8 @@ import { ToonEpisode, ToonInfo, ToonLine } from './styles/Toon';
 import { SagaEpisode, SagaG, SagaScene } from './styles/Saga';
 import { AnimEpisode, AnimInfo, AnimLine } from './styles/Anim';
 import { StoryBeat, StoryEpisode, StoryInfo, StoryLine, StoryLook } from './styles/Story';
+import { LogoOutro, OUTRO_FRAMES } from './styles/Outro';
+import { Sequence } from 'remotion';
 import { GEN, GEN_SLUG } from './gen';
 import { GenBoundary, GenProps, imageLookup } from './genkit';
 import ep from './episode.json';
@@ -55,7 +57,9 @@ const ACCENT = E.accent || '#B5471F';
 
 // ── timing: one cut table on the real voice-over ──
 export const TT = buildCuts(tj as any, E.scenes.map(({ id, s, w, beat }) => ({ id, s, w, beat })));
-export const DURATION = TT.total;
+// every video ends on the brand's logo card (the gold looks close on their own gold emblem)
+const HAS_OUTRO = !!String((E as any).logo || '').trim() && E.style !== 'legend' && E.style !== 'saga';
+export const DURATION = TT.total + (HAS_OUTRO ? OUTRO_FRAMES : 0);
 const scene = (id: string) => TT.S(id);
 const styleOf = (sc: AutoScene): Style => sc.style ?? E.style ?? 'matte';
 // every spoken word with the frame it's heard (character-proportional inside its sentence) — drives the captions style
@@ -559,7 +563,7 @@ const FitFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     <div style={{ position: 'absolute', left: (EW - 1080 * FIT_S) / 2, top: (EH - 1920 * FIT_S) / 2, width: 1080, height: 1920, transform: `scale(${FIT_S})`, transformOrigin: '0 0' }}>{children}</div>
   </AbsoluteFill>
 );
-export const AutoEpisode: React.FC = () => {
+const MainEpisode: React.FC = () => {
   if (E.style === 'toon') return <FitFrame><ToonRoot /></FitFrame>;
   if (E.style === 'anim') return <FitFrame><AnimRoot /></FitFrame>;
   if (E.style === 'saga') return <FitFrame><SagaRoot /></FitFrame>;
@@ -567,6 +571,14 @@ export const AutoEpisode: React.FC = () => {
   if (LAND) return E.style === 'build' ? <BuildLand /> : <LandEpisode />;
   return <FitFrame><VerticalEpisode /></FitFrame>;
 };
+export const AutoEpisode: React.FC = () => !HAS_OUTRO ? <MainEpisode /> : (
+  <AbsoluteFill>
+    <Sequence from={0} durationInFrames={TT.total}><MainEpisode /></Sequence>
+    <Sequence from={TT.total} durationInFrames={OUTRO_FRAMES}>
+      <LogoOutro bg={E.look?.bg} ink={E.look?.ink} accent={E.look?.accent || ACCENT} font={E.look?.font} />
+    </Sequence>
+  </AbsoluteFill>
+);
 
 const VerticalEpisode: React.FC = () => (
   <AccentContext.Provider value={{ accent: ACCENT, neighbor: M.purple }}>

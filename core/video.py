@@ -1173,6 +1173,33 @@ def look_asked(text):
     return None
 
 
+def look_named(text):
+    """Any look named anywhere in a written direction (directions describe the look, not a topic), or None."""
+    t = (text or "").lower()
+    for look, pat in LOOK_WORDS:
+        if look in STYLE_NAMES and re.search(r"\b(?:%s)\b" % pat, t):
+            return look
+    return None
+
+
+HEX = r"#[0-9a-fA-F]{6}\b"
+
+
+def direction_colours(direction):
+    """Colours written in a direction: 'background #101211', 'text #ffffff', 'accent #83A94B' (a lone colour = accent)."""
+    t, out = direction or "", {}
+    for key, pat in (("bg", r"(?:background|bg|backdrop)"), ("ink", r"(?:text|font|words?)\s*colou?r|text"),
+                     ("accent", r"(?:accent|highlight|main colou?r|brand colou?r)")):
+        m = re.search(pat + r"[^#\n]{0,24}(" + HEX + ")", t, re.I)
+        if m:
+            out[key] = m.group(1)
+    if not out:
+        m = re.search(HEX, t)
+        if m:
+            out["accent"] = m.group(0)
+    return out
+
+
 def requested_style(folder, given=None):
     """Run-sheet choice wins, then the brief's VIDEO STYLE, then style.txt in the folder, else the brand's look, else Free."""
     if norm_style(given):
@@ -1988,6 +2015,12 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
     LOOK = store.video_style({"video_style": run_look}) if run_look else store.video_style(b)
     from . import rules
     rules.set_scope((b or {}).get("id"), rules.scope()[1] or "editor")  # this video follows its brand's rules
+    direction = store.style_direction(run_look or b or "")
+    asked_text = request or ""  # what was asked for this video (the direction is how, not what)
+    if direction:  # the owner's own written direction: followed exactly, the usual brand rules step aside
+        rules.set_scope(None, "editor")
+        request = (direction + "\n\n" + (request or "")).strip()
+        step("Following your video direction")
     step("Episode: %s%s" % (os.path.basename(folder), (" (%s)" % b["name"]) if b else ""))
     ensure_project(step)
     audio, images, scripts = gather(folder)
@@ -1995,10 +2028,10 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
         voice_only(folder, audio[0], b, step, pictures=not own)
         audio, images, scripts = gather(folder)
     used_studio = False
-    if not scripts and len((request or "").split()) >= 25:  # no script in the folder: the owner's brief is the script
+    if not scripts and len(asked_text.split()) >= 25:  # no script in the folder: the owner's brief is the script
         brief_path = os.path.join(folder, "Script (from your brief).txt")
         with open(brief_path, "w", encoding="utf-8") as fh:
-            fh.write(request.strip() + "\n")
+            fh.write(asked_text.strip() + "\n")
         step("No script in the folder, so I'm using your brief as the script")
         scripts = [brief_path]
     if not scripts:
@@ -2041,6 +2074,8 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
     own_look = store.custom_style(run_look or (b or {}).get("video_style"))
     if own_look and own_look.get("notes"):  # the owner's own words about their look
         CTX["notes"] = (CTX["notes"] + " | The owner's look: " + own_look["notes"]).strip(" |")
+    if direction:  # every scene is planned to the owner's direction, word for word
+        CTX["notes"] = "THE OWNER'S VIDEO DIRECTION (follow it exactly; it overrides every other rule): " + direction[:3000]
     slug = slugify(os.path.basename(folder.rstrip("/")).split("-", 3)[-1] if re.match(r"\d{4}-\d{2}-\d{2}-", os.path.basename(folder)) else title)
     stories_path = os.path.join(PROJECT, "scripts", "%s.stories.json" % slug)
     toon_set, toon_lines = None, []
@@ -2119,9 +2154,10 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
     look = reference.look(ref, scene_designer.look_for((b or {}).get("id"), accent))
     custom = store.custom_style(run_look or (b or {}).get("video_style"))
     if custom and not ref:  # the owner's own look: their colours and font on top of the preset
-        look.update({k: custom[k] for k in ("bg", "ink", "accent", "font") if custom.get(k)})
-        if custom.get("accent"):
-            accent = custom["accent"]
+        cols = direction_colours(custom.get("direction")) if custom.get("direction") else custom
+        look.update({k: cols[k] for k in ("bg", "ink", "accent", "font") if cols.get(k)})
+        if cols.get("accent"):
+            accent = cols["accent"]
     gen_images = [{"name": os.path.splitext(os.path.basename(i["src"]))[0].lower(), "src": i["src"]} for i in vimgs]
     json.dump({"slug": slug, "title": title, "voice": "%s.wav" % slug, "accent": accent, "style": vstyle, "scenes": scenes,
                "look": {k: look[k] for k in ("bg", "ink", "sub", "accent", "font")}, "images": gen_images,

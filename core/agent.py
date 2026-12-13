@@ -503,7 +503,7 @@ def handle_message(step, text):
             h = tools.chatgpt_handoff(draft, STATE["last_brand"])
             out["text"] = h["note"]
     elif action == "email":
-        summary, mails = tools.summarize_emails(text, step=step)
+        summary, mails, _parts = tools.summarize_emails(text, step=step)
         out["text"] = summary
         out["card"] = {"type": "email", "emails": mails}
     elif action == "run_bot":
@@ -616,7 +616,7 @@ def run_bot(bot, given_input, step):
             return polish_video(text, brand_id, sub)  # a video script: fact check + read-aloud check
         if gemini.has_key():
             sub("Expanding & polishing with Gemini")
-            prompt = store.settings()["polish_prompt"].format(brand=tools.brand_card(store.brand(brand_id)), text=text.strip())
+            prompt = store.polish_prompt(tools.brand_card(store.brand(brand_id)), text.strip())
             try:
                 return {"output": gemini.generate(prompt), "notes": "", "word": True}
             except Exception as e:  # Gemini down or limit reached: keep the approved version, still saved as Word
@@ -625,7 +625,7 @@ def run_bot(bot, given_input, step):
         h = tools.chatgpt_handoff(text, brand_id)  # no Gemini key yet: old behaviour
         return {"output": text, "notes": "— " + h["note"], "word": True}
     elif tool == "email":
-        output, _ = tools.summarize_emails(task, role, sub)
+        output, _m, _parts = tools.summarize_emails(task, role, sub)
     elif tool == "video":
         lines = [l.strip() for l in (given_input or task or "").splitlines() if l.strip()]
         vstyle = next((l.split(":", 1)[1].strip() for l in lines if re.match(r"(?i)^style\s*:", l)), None)

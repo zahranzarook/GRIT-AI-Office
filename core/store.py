@@ -55,12 +55,15 @@ DEFAULT_SETTINGS = {
     "internet": True,
     "email_accounts": [],           # [{label, host, port, user}] — passwords live in macOS Keychain
     "email_count": 15,
-    "polish_prompt": (
+    "polish_prompt": "",  # the owner's own polish prompt; empty = the built-in one (POLISH_PROMPT)
+}
+POLISH_PROMPT = (
         "You are a senior content producer. Expand and polish the brief below into complete, ready-to-produce content "
         "for the brand described. Keep its format and headings, make the hook stronger, add the missing detail "
         "(fuller scripts, better examples, clear on-screen text and visual directions), fix anything weak or inaccurate, "
         "and return only the final content in Markdown, with no intro or outro.\n\nBRAND: {brand}\n\nBRIEF:\n{text}"
-    ),
+)
+DEFAULT_SETTINGS.update({
     "gemini_model": "",
     "video_planner": "local",  # "local" = Qwen plans videos offline; "gemini" = use Gemini when connected
     "custom_scenes": False,     # Greenday designs each scene with Gemini + the style library (drawn scenes as the safety net)
@@ -82,7 +85,7 @@ DEFAULT_SETTINGS = {
     "pizza_party": True,        # the pizza party button in the Office tab
     "flow_images": False,      # Google Flow image generation (off: pictures come from free stock libraries)
     "files_dir": "",            # where the team saves its work (empty: "AI Office Files" in the home folder)
-}
+})
 
 # GRIT Studio › <brand folder> › <subfolder>. Each brand's daily tasks are what Malakian works through at 5 PM.
 # Lives in MyAIWorkspace (macOS blocks background apps from the Desktop); the Desktop has a shortcut to it.
@@ -575,11 +578,23 @@ def settings():
         s[k] = _secret(k) or s.get(k) or ""
     if s.get("assistant_name") == "Nova":  # the old default name, saved by earlier versions
         s["assistant_name"] = DEFAULT_SETTINGS["assistant_name"]
+    if (s.get("polish_prompt") or "").strip() == POLISH_PROMPT.strip():  # saved by earlier versions: show the box empty
+        s["polish_prompt"] = ""
     _apply_files_dir(s.get("files_dir"))
     return s
 
 
 _FILES_DIR_SET = [""]  # the chosen folder last applied, so going back to the default only undoes our own change
+
+
+def polish_prompt(brand_text, text):
+    """The polish prompt with the brand and the text filled in: the owner's own when they wrote one, else the built-in.
+    An own prompt without {text} still gets the text added at the end."""
+    own = (settings().get("polish_prompt") or "").strip()
+    if not own or own == POLISH_PROMPT:
+        return POLISH_PROMPT.format(brand=brand_text, text=text)
+    out = own.replace("{brand}", brand_text)
+    return out.replace("{text}", text) if "{text}" in own else out + "\n\n" + text
 
 
 def _apply_files_dir(path):
@@ -715,6 +730,25 @@ def custom_style(style_id):
     return next((c for c in settings().get("custom_styles") or [] if c.get("id") == sid), None) if sid else None
 
 
+def direction_look(direction):
+    """The look a written direction asks for ('… as a whiteboard video …'), else Auto, which picks per script."""
+    try:
+        from . import video
+        return video.look_asked(direction) or video.look_named(direction) or "free"
+    except Exception:
+        return "free"
+
+
+def style_direction(style_or_brand):
+    """The owner's own written video direction for a look id ('custom:…') or a brand, or ''."""
+    v = style_or_brand
+    if isinstance(v, dict):
+        v = v.get("video_style") or ""
+    elif v and not str(v).startswith("custom:"):
+        v = (brand(v) or {}).get("video_style") or ""
+    return ((custom_style(v) or {}).get("direction") or "").strip()
+
+
 def video_style(b):
     """The preset a brand's videos use ("" = none chosen). Custom looks resolve to the preset they build on."""
     b = brand(b) if isinstance(b, str) else b
@@ -722,7 +756,10 @@ def video_style(b):
         return ""
     v = b.get("video_style") or LEGACY_STYLE.get(b.get("id"), "")
     if v.startswith("custom:"):
-        return (custom_style(v) or {}).get("base", "matte")
+        c = custom_style(v) or {}
+        if c.get("direction") and not c.get("base"):
+            return direction_look(c["direction"])
+        return c.get("base", "matte")
     return v if v in dict((s[0], 1) for s in VIDEO_STYLES) else ""
 
 
