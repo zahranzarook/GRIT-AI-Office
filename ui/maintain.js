@@ -341,7 +341,42 @@
     document.body.appendChild(bar);
   }
 
-  window.Maintain = { openUpdates, openDeveloper, openReport, openAbout, openLicense, lockCheck, notify };
+  /* Factory reset: erase everything and start as new, like resetting a phone */
+  async function openFactory() {
+    openSheet(`<h2>Factory reset</h2><div class="sub">Checking what's on this computer…</div>`);
+    let P;
+    try { P = await api("/api/factory/plan", {}); } catch (e) { return openSheet(`<h2>Factory reset</h2><div class="sub">${esc(e.message)}</div>`); }
+    const files = P.files || [], fileWords = files.map(f => `${esc(f.path)} (${f.files} file${f.files === 1 ? "" : "s"}, ${f.mb} MB)`).join("<br>");
+    openSheet(`<h2>⚠️ Factory reset</h2>
+      <div class="sub">This erases everything the office keeps on this computer and starts it as new, like resetting a phone. It can't be undone.</div>
+      <div class="mt-card fr-list"><b>Erased</b>
+        <span>• ${P.brands} brand${P.brands === 1 ? "" : "s"} with their logos, guides and video looks</span>
+        <span>• Every bot, team, department, chat, run, automation and setting, and the setup</span>
+        <span>• ${P.accounts ? P.accounts + " email account" + (P.accounts === 1 ? "" : "s") + ", their" : "Saved"} passwords, and every API key saved in ${navigator.platform.startsWith("Mac") ? "Keychain" : "Credential Manager"}</span>
+        <span>• What past videos left in the video maker, logs, restore points and Developer-mode code</span></div>
+      <div class="fr-opts">
+        ${files.length ? `<label class="fr-opt"><input type="checkbox" id="frFiles" checked><span><b>Also delete my files folder</b><small>${fileWords}<br>Reports, documents, videos and pictures the office made.</small></span></label>` : ""}
+        ${P.model ? `<label class="fr-opt"><input type="checkbox" id="frModel"><span><b>Also delete the AI model</b><small>${esc(P.model.name)} (${P.model.gb} GB). Setup downloads it again.</small></span></label>` : ""}
+        ${P.has_key ? `<label class="fr-opt"><input type="checkbox" id="frKey" checked><span><b>Keep my product key on this computer</b><small>Untick to remove it too. It's freed on GRIT's server so you can activate it again.</small></span></label>` : ""}
+      </div>
+      <span class="hint" style="display:block;margin:10px 0">GRIT AI Office itself stays installed. A reset never restarts the free trial.</span>
+      <label class="fr-type"><span>Type <b>ERASE</b> to confirm</span><input id="frWord" autocomplete="off" spellcheck="false" placeholder="ERASE"></label>
+      <div class="sheet-actions"><button class="pill-btn danger" id="frGo" disabled>Erase everything</button><button class="pill-btn" id="frNo">Cancel</button></div>`);
+    $("#frWord").oninput = () => { $("#frGo").disabled = $("#frWord").value.trim().toUpperCase() !== "ERASE"; };
+    $("#frNo").onclick = closeSheet;
+    $("#frGo").onclick = async () => {
+      const body = { confirm: $("#frWord").value, files: !!($("#frFiles") && $("#frFiles").checked),
+                     model: !!($("#frModel") && $("#frModel").checked), keep_key: $("#frKey") ? $("#frKey").checked : true };
+      $("#frGo").disabled = true;
+      try { await api("/api/factory/reset", body); } catch (e) { $("#frGo").disabled = false; return toast(e.message); }
+      try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
+      try { if (window.caches) (await caches.keys()).forEach(k => caches.delete(k)); } catch (e) {}
+      openSheet(`<h2>Erasing…</h2><div class="sub">The office closes, erases everything and starts again as new. This takes a few seconds.</div>`);
+      waitBack(120, true);
+    };
+  }
+
+  window.Maintain = { openUpdates, openDeveloper, openReport, openAbout, openLicense, lockCheck, notify, openFactory };
   setTimeout(notify, 4000);  // after the update check had a moment to run
   setTimeout(() => updatePopup(0), 5000);
   setInterval(() => updatePopup(0), 30 * 60 * 1000);  // the office stays open for days: new versions come in while it runs

@@ -270,3 +270,13 @@ a.pill-btn{text-decoration:none}
 .inbox-acc{margin:0 0 16px}
 .inbox-list summary{cursor:pointer;opacity:.75;margin:6px 0}
 .mt-prog{height:8px;border-radius:6px;background:rgba(127,127,127,.2);overflow:hidden;margin-top:12px}.mt-prog i{display:block;height:100%;background:var(--accent,#83A94B);transition:width .4s}
+.fr-list{display:flex;flex-direction:column;gap:6px}
+.fr-list span{font-size:13px;opacity:.85}
+.fr-opts{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.fr-opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:rgba(127,127,127,.08);cursor:pointer}
+.fr-opt input{margin-top:3px}
+.fr-opt span{display:flex;flex-direction:column;gap:3px}
+.fr-opt small{opacity:.7;font-size:12px;word-break:break-all}
+.fr-type{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.fr-type input{letter-spacing:.2em;text-transform:uppercase;padding:10px 12px;border-radius:10px;border:1px solid rgba(215,122,122,.5);background:rgba(127,127,127,.1);color:inherit;font:inherit}
+#frGo:disabled{opacity:.45;cursor:not-allowed}
