@@ -721,6 +721,12 @@ VIDEO_STYLES = [  # id, name, what it looks like, best for
     ("grit", "Dark tech", "Dark matte, embossed surfaces with one accent colour.", "Tech, business, product updates"),
     ("build", "Tech explainer", "Real-software visuals: apps, code, chats and diagrams building up step by step.", "Software, AI tools, tutorials"),
 ]
+from . import formats as _formats  # ready-made business and creator formats (plain data, no imports back)
+VIDEO_STYLES += _formats.styles()
+STYLE_CATEGORY = dict({"free": "auto", "matte": "motion", "captions": "create", "anim": "story", "stick": "story", "clay": "create",
+                       "board": "create", "kinetic": "motion", "chat": "story", "toon": "story", "shapes": "story", "saga": "story",
+                       "legend": "story", "grit": "motion", "build": "motion"},
+                      **{k: v[1] for k, v in _formats.FORMATS.items()})
 STYLE_PROFILE = {"toon": "dcc", "anim": "anim", "saga": "legendopedia", "grit": "grittech", "build": "buildai", "chat": "chat"}
 LEGACY_STYLE = {"legendopedia": "saga", "dcc": "toon", "grittech": "grit", "buildai": "build"}  # brands made before looks existed
 

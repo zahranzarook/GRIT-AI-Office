@@ -215,3 +215,20 @@ html[data-mode] .dot.ok{box-shadow:none}
 .st-board{background:#f4f6f8;box-shadow:inset 0 0 0 5px #c7ccd4}.st-thumb .st-boardh{top:18%;left:12%;right:10%;font:16px "Comic Sans MS","Chalkboard SE",cursive;color:#1f2a44}.st-thumb .st-boardh u{display:block;height:3px;width:80%;margin-top:3px;border-radius:2px}.st-thumb .st-boardb{bottom:22%;left:0;right:0;text-align:center;font-size:34px;filter:grayscale(1)}
 .st-kinetic{background:#0b0b0c}.st-thumb .st-kin{inset:0;display:grid;place-content:center;text-align:center;color:#fff;font:900 19px Impact,"Arial Narrow",sans-serif;line-height:1.05;letter-spacing:.02em}.st-thumb .st-kin u{color:#0b0b0c;padding:0 3px}
 .st-chat{background:#000}.st-thumb .st-chat{inset:14% 8% auto;display:flex;flex-direction:column;gap:5px;font:11px -apple-system,"Segoe UI",sans-serif;color:#fff}.st-thumb .st-chat b{font-weight:400;padding:5px 9px;border-radius:12px;max-width:80%}.st-thumb .st-chat .in{background:#26252a;align-self:flex-start}.st-thumb .st-chat .out{align-self:flex-end}
+/* ready-made formats: grouped picker, preview tiles and the look's settings */
+.st-group{margin:16px 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.65}
+.st-fmt{display:flex!important;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.st-fmt i{position:static;font-style:normal;font-weight:800;font-size:14px;line-height:1.15;letter-spacing:.02em}
+.st-fmt i b{font-size:22px;font-weight:900}
+.st-fmt i em{font-family:Georgia,serif;font-style:italic;font-weight:600}
+.st-fmt u{position:absolute;left:14%;right:14%;bottom:12%;height:5px;border-radius:4px}
+.st-set{margin:4px 0 14px;padding:14px 16px;border-radius:14px;background:rgba(127,127,127,.08);border:1px solid rgba(127,127,127,.18)}
+.st-set h4{margin:0 0 10px;font-size:14px}
+.st-set-grid{display:grid;grid-template-columns:max-content 1fr;gap:8px 14px;align-items:center}
+.st-set-grid label{font-size:13px;opacity:.8}
+.st-set-grid>div{display:flex;align-items:center;gap:6px}
+.st-set-grid input[type=color]{width:44px;height:30px;padding:0;border:none;background:none;cursor:pointer}
+.st-set-grid input[type=range]{flex:1;max-width:220px}
+.st-set-grid select,.st-set-grid input:not([type]){max-width:180px}
+.switch.mini{padding:0;border:none;background:none}
+.st-set .hint{display:block;margin-top:10px}

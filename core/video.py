@@ -204,7 +204,9 @@ def ensure_project(step):
 
 # Sounds and textures every look uses. A missing one stops the whole render ("AssetDownloadError"), so any that
 # are missing are filled in before rendering: quiet stand-ins for sounds, a plain texture for the grain.
-ENGINE_SOUNDS = ("click", "hit", "keytap", "pop", "riser", "swoosh", "tick", "whoosh")
+ENGINE_SOUNDS = ("click", "hit", "keytap", "pop", "riser", "swoosh", "tick", "whoosh", "bass", "blip", "boom", "buzz", "camera_flash",
+                 "cash", "chime", "ding", "glitch", "notify", "pop2", "rise_short", "shutter", "sparkle", "success", "swipe", "tap",
+                 "thud", "tick_tock", "type", "whip", "whoosh_low")
 
 
 def ensure_engine_files():
@@ -1133,6 +1135,9 @@ def plan_local(title, tj, images, step):
 STYLES = ("matte", "captions", "shapes")
 STYLE_NAMES = {k: n for k, n, _, _ in store.VIDEO_STYLES}
 STORY_LOOKS = ("stick", "clay", "board", "kinetic", "chat")  # core/story.py: drawn looks, no pictures needed
+from . import formats  # noqa: E402  ready-made business and creator formats (core/formats.py)
+FORMAT_LOOKS = tuple(formats.FORMATS)
+FIXED_LOOKS = ("grit", "legend", "build", "toon", "saga", "anim") + STORY_LOOKS + FORMAT_LOOKS  # looks with their own scene sets
 STYLE_KINDS = {"matte": KINDS, "captions": ["say", "punch", "image", "cta"],
                "shapes": ["duo", "solo", "together", "versus", "object", "text", "cta"]}
 STYLE_DEFAULT_KIND = {"matte": "big", "captions": "say", "shapes": "solo"}
@@ -1158,7 +1163,16 @@ LOOK_WORDS = [  # words in a request → a look (most specific first)
     ("board", r"white[\s-]?board|doodle"), ("kinetic", r"kinetic|typography|text animation"), ("clay", r"clay(?:mation)?|3d"),
     ("toon", r"comedy|stand[\s-]?up"), ("anim", r"cartoon|animated|animation"), ("saga", r"cinematic"), ("legend", r"documentary"),
     ("captions", r"bold captions?|captions"), ("shapes", r"playful shapes|shapes"), ("matte", r"clean motion"),
-    ("grit", r"dark tech"), ("build", r"tech explainer")]
+    ("grit", r"dark tech"), ("build", r"tech explainer"),
+    ("promo", r"product promo|promo ad|product ad"), ("sale", r"sale|discount|offer"), ("beforeafter", r"before\s*(?:&|and)\s*after"),
+    ("menu", r"menu|price list"), ("property", r"property|real estate|listing tour"), ("review", r"customer review|testimonial"),
+    ("event", r"event|launch announcement"), ("hiring", r"hiring|job post"), ("top5", r"top\s*\d+|countdown|ranking"),
+    ("howto", r"how[\s-]?to|step[\s-]by[\s-]step|tutorial"), ("versus", r"\bvs\b|versus|this vs that|comparison"),
+    ("myth", r"myths?(?: vs| and| or)? facts?|myth"), ("podcast", r"podcast|audiogram"), ("roundup", r"roundup|news recap|weekly news"),
+    ("appshow", r"app showcase|app demo|phone mockup"), ("datastory", r"data story|charts?|graphs?|infographic"),
+    ("diagram", r"diagram|flow ?chart"), ("boldtype", r"bold statement|bold type"), ("particles", r"particles?"),
+    ("liquid", r"liquid|blobs?"), ("terminal", r"terminal|code style|coding"), ("beat", r"beat visuali[sz]er|visuali[sz]er"),
+    ("parallax", r"parallax"), ("newsflash", r"news flash|breaking news")]
 
 
 def look_asked(text):
@@ -1171,6 +1185,20 @@ def look_asked(text):
                                     re.search(r"\b(?:%s)\s*(?:style|look|video|animation)\b" % pat, t)):
             return look
     return None
+
+
+def look_settings(b, look, custom=None):
+    """The owner's settings for this look (Brands › video style › settings), on top of the look's own; a written
+    direction's colours win."""
+    saved = ((b or {}).get("style_settings") or {}).get(look) or {}
+    out = formats.clean_settings(look, saved)
+    if out.get("music") not in (None, "", "off") and not os.path.isfile(os.path.join(PROJECT, "public", "music", "%s.mp3" % out["music"])):
+        out["music"] = "off"  # the bed is missing: no music rather than a failed render
+    if custom and custom.get("direction"):
+        out.update(direction_colours(custom["direction"]))
+        if re.search(r"\bno music\b|\bwithout music\b", custom["direction"], re.I):
+            out["music"] = "off"
+    return out
 
 
 def look_named(text):
@@ -2045,7 +2073,8 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
     from . import images as image_maker
     if own:
         step("Using only the pictures in the folder (no internet search): %d" % len(images))
-    elif LOOK not in ("build", "toon", "anim") + STORY_LOOKS and image_maker.prompts_path(folder) and \
+    elif LOOK not in ("build", "toon", "anim") + STORY_LOOKS + tuple(x for x in FORMAT_LOOKS if not formats.wants_pictures(x)) \
+            and image_maker.prompts_path(folder) and \
             any(not image_maker.have(folder, r[0]) for r in sum(image_maker.read_prompts(folder), [])):
         try:  # pictures still missing: find them as free stock photos (real people from Wikimedia Commons)
             look = requested_style(folder, style)
@@ -2142,7 +2171,7 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
         vstyle, vimgs, track = "kinetic", [], []
         accent, scenes = story.plan(tj, story_info or {}, "kinetic", PROJECT, step)
         raw = None
-    if vstyle not in ("grit", "legend", "build", "toon", "saga", "anim") + STORY_LOOKS:
+    if vstyle not in FIXED_LOOKS:
         accent, scenes = validate(raw, tj, vimgs, vstyle)
     llm.unload()  # free Qwen's memory before the render
     chapters = chapter_starts(fmt.get("chapters") or [], tj.get("sentences") or [])
@@ -2167,12 +2196,15 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
                         "laugh": os.path.isfile(os.path.join(PROJECT, "public", "toon", "laugh.wav"))} if vstyle == "toon" else None,
                "anim": anim_info if vstyle == "anim" else None,
                "story": {"look": vstyle, "title": title, "people": story_info.get("people") or [], "me": story_info.get("me") or ""}
-               if vstyle in STORY_LOOKS else None},
+               if vstyle in STORY_LOOKS else None,
+               "fmt": {"look": vstyle, "title": title, "g": CTX.get("fmt_g") or {}, "set": look_settings(b, vstyle, custom),
+                       "env": formats.envelope(os.path.join(PROJECT, "public", "voice", "%s.wav" % slug))}
+               if vstyle in FORMAT_LOOKS else None},
               open(os.path.join(auto, "episode.json"), "w"), indent=1, ensure_ascii=False)
     shutil.copy(os.path.join(PROJECT, "out", slug, "voice.timings.json"), os.path.join(auto, "voice.timings.json"))
     designed = []
     try:  # Greenday designs each scene from the style library (drawn scenes stay as the safety net)
-        if vstyle in ("grit", "legend", "build", "toon", "saga", "anim") + STORY_LOOKS:  # these brands' looks are fixed by their own scene sets: nothing to design
+        if vstyle in FIXED_LOOKS:  # these looks are fixed by their own scene sets: nothing to design
             raise RuntimeError("brand look")
         ensure_style_library(step)
         designed, design_notes = scene_designer.design(PROJECT, _env(), slug, title, script_text, scenes, tj, gen_images, look,
@@ -2181,7 +2213,7 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
             step(line)
     except Exception as e:
         scene_designer.reset(PROJECT, slug)
-        if vstyle not in ("grit", "legend", "build", "toon", "saga", "anim") + STORY_LOOKS:
+        if vstyle not in FIXED_LOOKS:
             step("Scene design skipped (%s); using the drawn scenes" % str(e)[:100])
 
     raw = render(slug, step, tj.get("duration", 60))
@@ -2242,6 +2274,9 @@ def _plan_look(vstyle, free, title, tj, vimgs, step, long, use_gemini, toon_line
         from . import story
         vimgs = []  # drawn: icons, figures and type
         accent, scenes = story.plan(tj, story_info, vstyle, PROJECT, step)
+    elif vstyle in FORMAT_LOOKS:  # ready-made designs: the model only fills in the words
+        vimgs = vimgs if formats.wants_pictures(vstyle) else []
+        accent, scenes, CTX["fmt_g"] = formats.plan(tj, vstyle, PROJECT, step, vimgs, title)
     elif vstyle == "grit":
         from . import grit
         accent, scenes = grit.plan(title, tj, vimgs, PROJECT, _env(), step, 3.2 if long else None)

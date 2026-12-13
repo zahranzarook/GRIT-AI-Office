@@ -27,6 +27,7 @@ import { SagaEpisode, SagaG, SagaScene } from './styles/Saga';
 import { AnimEpisode, AnimInfo, AnimLine } from './styles/Anim';
 import { StoryBeat, StoryEpisode, StoryInfo, StoryLine, StoryLook } from './styles/Story';
 import { LogoOutro, OUTRO_FRAMES } from './styles/Outro';
+import { FormatEpisode, FmtBeat, FmtInfo, FmtLine, FORMAT_LOOKS } from './styles/Formats';
 import { Sequence } from 'remotion';
 import { GEN, GEN_SLUG } from './gen';
 import { GenBoundary, GenProps, imageLookup } from './genkit';
@@ -51,7 +52,7 @@ export type AutoScene = CutDef & {
 };
 type Episode = { slug: string; title: string; voice: string; accent: string; style?: Style; scenes: AutoScene[];
   look?: { bg: string; ink: string; sub: string; accent: string; font: string }; images?: { name: string; src: string }[]; brand?: string;
-  imageFor?: Record<string, string>; noImage?: string[]; track?: string[]; toon?: ToonInfo | null; anim?: AnimInfo | null; story?: StoryInfo | null };
+  imageFor?: Record<string, string>; noImage?: string[]; track?: string[]; toon?: ToonInfo | null; anim?: AnimInfo | null; story?: StoryInfo | null; fmt?: FmtInfo | null };
 const E = ep as unknown as Episode;
 const ACCENT = E.accent || '#B5471F';
 
@@ -544,6 +545,19 @@ const StoryRoot: React.FC = () => (
   </AbsoluteFill>
 );
 
+// Formats (product promo, sale, top 5, podcast clip, news flash…): ready-made designs, one scene per line (core/formats.py)
+const FMT_LINES: FmtLine[] = E.scenes.filter((sc) => (sc.kind as string) === 'fmt' && (sc as any).fmt).map((sc) => {
+  const S = scene(sc.id);
+  return { i: sc.s, say: (tj as any).sentences[sc.s]?.say ?? '', sf: TT.sf(sc.s), ef: TT.ef(sc.s), from: S.from, to: S.from + S.dur, ...((sc as any).fmt as FmtBeat) };
+});
+const FormatRoot: React.FC = () => (
+  <AbsoluteFill>
+    <FormatEpisode look={E.style as string} lines={FMT_LINES} words={WORDS} accent={E.accent}
+      info={E.fmt ?? { look: E.style as string, title: E.title, g: {}, set: {} }} />
+    <Voice file={E.voice} />
+  </AbsoluteFill>
+);
+
 // Cinematic stories: scenes with their own camera, captions, music and sounds
 const SAGA_SCENES: SagaScene[] = E.scenes.filter((sc) => sc.kind === 'saga' && sc.saga).map((sc) => {
   const S = scene(sc.id);
@@ -568,6 +582,7 @@ const MainEpisode: React.FC = () => {
   if (E.style === 'anim') return <FitFrame><AnimRoot /></FitFrame>;
   if (E.style === 'saga') return <FitFrame><SagaRoot /></FitFrame>;
   if (STORY_LOOKS.includes(E.style as string)) return <StoryRoot />;  // lays itself out for any size
+  if (FORMAT_LOOKS.includes(E.style as string)) return <FormatRoot />;  // lays itself out for any size
   if (LAND) return E.style === 'build' ? <BuildLand /> : <LandEpisode />;
   return <FitFrame><VerticalEpisode /></FitFrame>;
 };

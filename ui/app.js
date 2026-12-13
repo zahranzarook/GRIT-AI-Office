@@ -805,8 +805,10 @@ async function runBotSheet(id, preset = "", solo = false) {
         <span class="hint">The editor uses what's inside: your script, voice-over, pictures and clips.</span></div>
       <div class="field"><label>How should the editor work?</label><div class="seg"><button data-vmode="look" class="on">🎬 Make a video in a look</button><button data-vmode="open">✍️ Open: do exactly what I write</button></div></div>
       <div class="field" id="vLookF"><label>Look</label><select id="rLook"><option value="">The brand's own look</option>
-        ${(S.video_styles || []).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}
-        ${(S.settings.custom_styles || []).map(c => `<option value="custom:${esc(c.id)}">${esc(c.name)} (${c.direction ? "your direction" : "your look"})</option>`).join("")}</select></div>` : ""}
+        ${Object.entries(STYLE_GROUPS).map(([g, label]) => { const l = (S.video_styles || []).filter(x => (x.cat || "create") === g);
+          return l.length ? `<optgroup label="${esc(label)}">${l.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</optgroup>` : ""; }).join("")}
+        ${(S.settings.custom_styles || []).length ? `<optgroup label="Your own">${S.settings.custom_styles.map(c => `<option value="custom:${esc(c.id)}">${esc(c.name)} (${c.direction ? "your direction" : "your look"})</option>`).join("")}</optgroup>` : ""}</select>
+        <span class="hint">A look's colours, music and other settings are set in the brand's guide (Brands › ✨ Guide › Video look).</span></div>` : ""}
     <div class="field"><label id="rInLabel">${b.tool === "research_write" ? "Topic (optional — if empty, the team picks one from the brand's usual brief)" : b.tool === "video" ? "No folder? Just describe the video. With a folder: anything to add, or the script if it has none." : `Give ${esc(b.name)} a job`}</label><textarea id="rIn" placeholder="${b.tool === "research_write" ? "e.g. why every small café needs a website" : b.tool === "video" ? "e.g. keep it under 40 seconds, use the photos in order, end on the logo" : "e.g. " + esc(A.ex)}">${esc(preset)}</textarea>${b.tool !== "video" && b.tool !== "research_write" ? `<span class="hint">${esc(b.name)} treats this as the job for this run. Leave it empty and they do their usual job.</span>` : ""}</div>
     ${b.tool === "research_write" ? `<div class="field"><label>Brand</label><select id="rBrand">
       ${S.brands.map(x => `<option value="${esc(x.id)}" ${x.id === b.brand ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
@@ -874,6 +876,45 @@ function styleById(id) {
   if (id.startsWith("custom:")) { const c = (S.settings.custom_styles || []).find(x => "custom:" + x.id === id); return c ? { id, name: c.name, custom: c } : null; }
   return (S.video_styles || []).find(x => x.id === id) || null;
 }
+/* the ready-made formats: background, accent, text, preview words */
+const FMT_THUMB = {
+  promo: ["#141018", "#FF5A36", "#fff", "NEW<br><b>AED 29</b>"], sale: ["#0F0F12", "#FF2E63", "#fff", "<b>30%</b><br>OFF"],
+  beforeafter: ["#0E1116", "#2EC4B6", "#fff", "BEFORE ⇆ AFTER"], menu: ["#15120E", "#E9B44C", "#F5EBDD", "<em>Menu</em><br>Toast ··· 32"],
+  property: ["#0B1220", "#3A86FF", "#fff", "3 BED VILLA<br><b>4.5M</b>"], review: ["#FFF8EE", "#FFB703", "#1D1D1F", "★★★★★<br><em>“Loved it”</em>"],
+  event: ["#140B2E", "#8338EC", "#fff", "<b>14</b><br>MARCH"], hiring: ["#08201A", "#06D6A0", "#fff", "WE'RE<br><b>HIRING</b>"],
+  top5: ["#0D0D12", "#F72585", "#fff", "<b>#1</b><br>TOP 5"], howto: ["#F4F6FB", "#4361EE", "#10131A", "STEP <b>1</b><br>of 4"],
+  versus: ["#0D0D12", "#FF006E", "#fff", "THIS <b>VS</b><br>THAT"], myth: ["#101014", "#2EC4B6", "#fff", "✕ MYTH<br><b>✓ FACT</b>"],
+  podcast: ["#130B26", "#7B61FF", "#fff", "▁▃▆█▆▃▁<br>🎙"], roundup: ["#F2F1EE", "#E63946", "#111", "<em>This Week</em><br>3 stories"],
+  appshow: ["#0A0A18", "#5B5BFF", "#fff", "📱<br>Your app"], datastory: ["#061922", "#00B4D8", "#EAF7FB", "<b>7,900</b><br>▂▄▇"],
+  diagram: ["#0D1918", "#2A9D8F", "#EAF5F3", "▢ → ▢ → ▢"], boldtype: ["#0A0A0A", "#FFFFFF", "#fff", "<b>NO</b><br>SHORTCUTS"],
+  particles: ["#02040A", "#7DF9FF", "#fff", "✦ · ✧ · ✦"], liquid: ["#FFF0F6", "#FF7AB6", "#1B1020", "Soft &amp;<br>light"],
+  terminal: ["#090C0A", "#3DDC84", "#D7FFE3", "❯ find leads<br>✓ done"], beat: ["#09090B", "#FFD60A", "#fff", "<b>WORK</b><br>HARD"],
+  parallax: ["#0B0B0C", "#FFB86B", "#fff", "<em>The old<br>town</em>"], newsflash: ["#0A0F1E", "#E10600", "#fff", "<b>BREAKING</b><br>▬▬▬"],
+};
+const STYLE_GROUPS = { auto: "Let the director choose", sell: "For selling", create: "For creators", story: "Stories & characters", motion: "Motion & tech" };
+/* the look's own settings (colours, size, pace, music…), saved with the brand */
+function styleSettingsPanel(b, look) {
+  const st = (S.video_styles || []).find(x => x.id === look);
+  if (!st || !(st.settings || []).length) return "";
+  const cur = Object.assign({}, st.defaults || {}, ((b.style_settings || {})[look]) || {});
+  const NAMES = { s: "Small", m: "Medium", l: "Large", calm: "Calm", normal: "Normal", punchy: "Punchy", off: "No music" };
+  const ctl = s => {
+    const v = cur[s.key];
+    if (s.kind === "colour") return `<input type="color" data-ss="${s.key}" value="${esc(v || "#888888")}"><button class="act" data-ssx="${s.key}" title="Use the look's own colour">↺</button>`;
+    if (s.kind === "range") return `<input type="range" min="0" max="100" data-ss="${s.key}" value="${esc(v ?? 35)}">`;
+    if (s.kind === "toggle") return `<label class="switch mini"><input type="checkbox" data-ss="${s.key}" ${v ? "checked" : ""}><span class="k"></span></label>`;
+    if (s.kind === "text") return `<input data-ss="${s.key}" maxlength="8" value="${esc(v || "")}" placeholder="—">`;
+    return `<select data-ss="${s.key}">${s.kind.map(o => `<option value="${esc(o)}" ${o === v ? "selected" : ""}>${esc(NAMES[o] || o.charAt(0).toUpperCase() + o.slice(1))}</option>`).join("")}</select>`;
+  };
+  return `<div class="st-set"><h4>⚙︎ ${esc(st.name)} settings</h4><div class="st-set-grid">${st.settings.map(s => `<label>${esc(s.label)}</label><div>${ctl(s)}</div>`).join("")}</div>
+    <span class="hint">Colours left as they are use the look's own palette. Saved with this brand.</span></div>`;
+}
+function wireStyleSettings(b, look) {
+  const save = (key, val) => { b.style_settings = b.style_settings || {}; b.style_settings[look] = Object.assign({}, b.style_settings[look] || {}, { [key]: val }); };
+  $$("[data-ss]").forEach(el => el.oninput = el.onchange = () => save(el.dataset.ss, el.type === "checkbox" ? el.checked : el.type === "range" ? +el.value : el.value));
+  $$("[data-ssx]").forEach(el => el.onclick = e => { e.preventDefault(); save(el.dataset.ssx, ""); const st = (S.video_styles || []).find(x => x.id === look);
+    const inp = $(`[data-ss="${el.dataset.ssx}"]`); if (inp) inp.value = ((st && st.defaults) || {})[el.dataset.ssx] || "#888888"; });
+}
 /* a small drawn preview of each video look (CSS, not a render) */
 function styleThumb(id, c) {
   const base = c ? c.base : id, col = c && c.accent ? c.accent : "";
@@ -894,6 +935,8 @@ function styleThumb(id, c) {
     kinetic: `<i class="st-kin">STOP<br><u style="background:${col || "#FFD23F"}">WAITING</u><br>START</i>`,
     chat: `<i class="st-chat"><b class="in">you up?</b><b class="out" style="background:${col || "#0A84FF"}">who is this</b><b class="in">…</b></i>`,
   };
+  const F = FMT_THUMB[base];
+  if (F) return `<span class="st-thumb st-fmt" style="background:${c && c.bg || F[0]};color:${F[2]}"><i>${F[3]}</i><u style="background:${col || F[1]}"></u></span>`;
   const bg = c && c.bg ? `background:${c.bg}` : "";
   return `<span class="st-thumb st-${base}" style="${bg}">${T[base] || T.matte}</span>`;
 }
@@ -912,12 +955,16 @@ function brandGuide(id) {
     if (v("gNarr") !== null) { b.ai_voice = v("gNarr"); ending = v("gEnd"); }
     if ($("#gTeam")) makeTeam = $("#gTeam").checked;
   };
-  const styleCards = () => [...(S.video_styles || []).map(s => ({ id: s.id, name: s.name, about: s.looks, best: s.best, thumb: styleThumb(s.id) })),
+  const card = s => `<button class="st-card ${s.id === (b.video_style || "") ? "on" : ""}" data-st="${esc(s.id)}">${s.thumb}<b>${esc(s.name)}</b><small>${esc(s.about)}</small><em>Best for: ${esc(s.best || "")}</em></button>`;
+  const styleCards = () => Object.entries(STYLE_GROUPS).map(([g, label]) => {
+      const list = (S.video_styles || []).filter(s => (s.cat || "create") === g);
+      return list.length ? `<h4 class="st-group">${esc(label)}</h4><div class="st-grid">${list.map(s => card({ id: s.id, name: s.name, about: s.looks, best: s.best, thumb: styleThumb(s.id) })).join("")}</div>` : "";
+    }).join("") + `<h4 class="st-group">Your own</h4><div class="st-grid">` + [
     ...(S.settings.custom_styles || []).map(c => c.direction
       ? ({ id: "custom:" + c.id, name: c.name, about: c.direction.slice(0, 110) + (c.direction.length > 110 ? "…" : ""), best: "Your own direction", thumb: `<span class="st-thumb st-add">✍️</span>`, custom: true })
       : ({ id: "custom:" + c.id, name: c.name, about: c.notes || "Your own look", best: "Built on " + ((S.video_styles || []).find(x => x.id === c.base) || {}).name, thumb: styleThumb(c.base, c), custom: true }))]
-    .map(s => `<button class="st-card ${s.id === (b.video_style || "") ? "on" : ""}" data-st="${esc(s.id)}">${s.thumb}<b>${esc(s.name)}</b><small>${esc(s.about)}</small><em>Best for: ${esc(s.best || "")}</em></button>`).join("")
-    + `<button class="st-card add" id="gNewStyle"><span class="st-thumb st-add">＋</span><b>Write your own direction</b><small>Paste a detailed video direction. The video director follows it exactly, with no other rules.</small></button>`;
+    .map(card).join("")
+    + `<button class="st-card add" id="gNewStyle"><span class="st-thumb st-add">＋</span><b>Write your own direction</b><small>Paste a detailed video direction. The video director follows it exactly, with no other rules.</small></button></div>`;
   const body = () => {
     if (step === 0) return `<div class="field"><label>Name of your page or brand</label><input id="gName" value="${esc(b.name)}" placeholder="e.g. Sunny Bakes"></div>
       <div class="field"><label>What you do, in a line or two</label><textarea id="gAbout" rows="3" placeholder="e.g. A small bakery in Dubai making sourdough and cakes to order.">${esc(b.about)}</textarea></div>
@@ -928,7 +975,7 @@ function brandGuide(id) {
     if (step === 1) return `<div class="field"><label>Who it's for</label><textarea id="gAud" rows="3" placeholder="e.g. Busy parents and office workers nearby who want fresh bread without the supermarket.">${esc(b.audience)}</textarea></div>
       <div class="field"><label>How it sounds</label><div class="chips">${TONES.map(t => `<button class="chip ${(b.voice || "").toLowerCase().includes(t.toLowerCase()) ? "on" : ""}" data-tone="${t}">${t}</button>`).join("")}</div>
         <input id="gVoice" value="${esc(b.voice)}" placeholder="Pick a few above, or write your own" style="margin-top:8px"></div>`;
-    if (step === 2) return `<p class="sub" style="margin-top:0">Your videos will use this look. You can change it any time.</p><div class="st-grid">${styleCards()}</div><div id="gStyleForm"></div>`;
+    if (step === 2) return `<p class="sub" style="margin-top:0">Your videos will use this look. You can change it any time.</p><div id="gStSet">${styleSettingsPanel(b, b.video_style)}</div>${styleCards()}<div id="gStyleForm"></div>`;
     if (step === 3) return `<div class="field"><label>AI narrator</label><select id="gNarr"><option value="">Automatic (suits your look)</option>${Object.entries(S.voices || {}).map(([v, n]) => `<option value="${esc(v)}" ${v === b.ai_voice ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
         <span class="hint">Or drop your own voice recording into a video's folder; it's used instead.</span></div>
       <div class="field"><label>The last line of every video</label><input id="gEnd" value="${esc(ending || "")}" placeholder="${esc(b.name ? "Follow " + b.name + " for more." : "Follow for more.")}"><span class="hint">Leave empty for “Follow ${esc(b.name || "us")} for more.”</span></div>`;
@@ -972,7 +1019,10 @@ function brandGuide(id) {
     }
     if (step === 1) $$("[data-tone]").forEach(c => c.onclick = () => { c.classList.toggle("on"); $("#gVoice").value = $$("[data-tone].on").map(x => x.dataset.tone).join(", "); });
     if (step === 2) {
-      $$("[data-st]").forEach(c => c.onclick = () => { b.video_style = c.dataset.st; $$("[data-st]").forEach(x => x.classList.toggle("on", x === c)); });
+      const showSet = () => { $("#gStSet").innerHTML = styleSettingsPanel(b, b.video_style); wireStyleSettings(b, b.video_style); };
+      showSet();
+      $$("[data-st]").forEach(c => c.onclick = () => { b.video_style = c.dataset.st; $$("[data-st]").forEach(x => x.classList.toggle("on", x === c));
+        showSet(); if ($("#gStSet").innerHTML) $("#gStSet").scrollIntoView({ behavior: "smooth", block: "nearest" }); });
       $("#gNewStyle").onclick = () => styleForm(async newId => { b.video_style = newId; await load(); draw(); });
     }
   };

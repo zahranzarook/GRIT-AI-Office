@@ -873,14 +873,30 @@ def summarize_emails(instruction="", role="", step=None, account=""):
 
 # ───────────────────────── voice (natural neural voices) ─────────────────────────
 
-# Free Microsoft neural voices (edge-tts, needs internet). All male.
+# Free Microsoft neural voices (edge-tts, needs internet): men and women, several English accents.
 VOICES = {
-    "en-GB-RyanNeural": "Ryan · British, calm",
-    "en-US-AndrewMultilingualNeural": "Andrew · American, warm",
-    "en-US-BrianMultilingualNeural": "Brian · American, relaxed",
-    "en-GB-ThomasNeural": "Thomas · British, deep",
-    "en-US-ChristopherNeural": "Christopher · American, steady",
-    "en-AU-WilliamMultilingualNeural": "William · Australian",
+    "en-GB-RyanNeural": "Ryan · British man, calm",
+    "en-US-AndrewMultilingualNeural": "Andrew · American man, warm",
+    "en-US-BrianMultilingualNeural": "Brian · American man, relaxed",
+    "en-GB-ThomasNeural": "Thomas · British man, deep",
+    "en-US-ChristopherNeural": "Christopher · American man, steady",
+    "en-AU-WilliamMultilingualNeural": "William · Australian man",
+    "en-US-GuyNeural": "Guy · American man, energetic",
+    "en-US-EricNeural": "Eric · American man, friendly",
+    "en-IN-PrabhatNeural": "Prabhat · Indian man",
+    "en-CA-LiamNeural": "Liam · Canadian man",
+    "en-US-AvaMultilingualNeural": "Ava · American woman, bright",
+    "en-US-EmmaMultilingualNeural": "Emma · American woman, friendly",
+    "en-US-JennyNeural": "Jenny · American woman, clear",
+    "en-US-AriaNeural": "Aria · American woman, confident",
+    "en-GB-SoniaNeural": "Sonia · British woman, polished",
+    "en-GB-LibbyNeural": "Libby · British woman, warm",
+    "en-AU-NatashaNeural": "Natasha · Australian woman",
+    "en-IN-NeerjaNeural": "Neerja · Indian woman",
+    "en-CA-ClaraNeural": "Clara · Canadian woman",
+    "en-IE-EmilyNeural": "Emily · Irish woman",
+    "en-ZA-LeahNeural": "Leah · South African woman",
+    "en-NZ-MollyNeural": "Molly · New Zealand woman",
 }
 DEFAULT_VOICE = "en-GB-RyanNeural"
 

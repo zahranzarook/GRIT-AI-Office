@@ -15,7 +15,7 @@ import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from core import runtime
+from core import formats, runtime
 runtime.patch_windows()  # Windows: find npm/npx and run helper programs without console windows
 from core import wake, agent, gemini, groq, llm, models, permissions, rules, store, tools  # noqa: E402
 
@@ -45,7 +45,11 @@ def public_state():
         "bots": store.bots(),
         "brands": store.brands(),
         "departments": store.departments(),
-        "video_styles": [{"id": i, "name": n, "looks": d, "best": w} for i, n, d, w in store.VIDEO_STYLES],
+        "video_styles": [{"id": i, "name": n, "looks": d, "best": w, "cat": store.STYLE_CATEGORY.get(i, "create"),
+                          "settings": [{"key": k, "kind": kind, "label": lab} for k, kind, lab in formats.settings_for(i)] if i in formats.FORMATS else [],
+                          "defaults": dict(formats.clean_settings(i, {}), **dict(zip(("bg", "ink", "accent"), formats.PALETTE.get(i, ()))))
+                          if i in formats.FORMATS else {}} for i, n, d, w in store.VIDEO_STYLES],
+        "style_categories": formats.CATEGORIES,
         "history": agent.STATE["history"][-30:],
         "meeting": agent.MEETING[-30:],
         "office": agent.office_status(),
