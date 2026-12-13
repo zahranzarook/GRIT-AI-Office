@@ -357,16 +357,15 @@
       <div class="fr-opts">
         ${files.length ? `<label class="fr-opt"><input type="checkbox" id="frFiles" checked><span><b>Also delete my files folder</b><small>${fileWords}<br>Reports, documents, videos and pictures the office made.</small></span></label>` : ""}
         ${P.model ? `<label class="fr-opt"><input type="checkbox" id="frModel"><span><b>Also delete the AI model</b><small>${esc(P.model.name)} (${P.model.gb} GB). Setup downloads it again.</small></span></label>` : ""}
-        ${P.has_key ? `<label class="fr-opt"><input type="checkbox" id="frKey" checked><span><b>Keep my product key on this computer</b><small>Untick to remove it too. It's freed on GRIT's server so you can activate it again.</small></span></label>` : ""}
       </div>
-      <span class="hint" style="display:block;margin:10px 0">GRIT AI Office itself stays installed. A reset never restarts the free trial.</span>
+      <span class="hint" style="display:block;margin:10px 0">GRIT AI Office stays installed and your licence stays as it is: ${P.has_key ? "the product key stays activated on this computer" : "the trial keeps its original dates"}. A reset never restarts the trial or frees a key.</span>
       <label class="fr-type"><span>Type <b>ERASE</b> to confirm</span><input id="frWord" autocomplete="off" spellcheck="false" placeholder="ERASE"></label>
       <div class="sheet-actions"><button class="pill-btn danger" id="frGo" disabled>Erase everything</button><button class="pill-btn" id="frNo">Cancel</button></div>`);
     $("#frWord").oninput = () => { $("#frGo").disabled = $("#frWord").value.trim().toUpperCase() !== "ERASE"; };
     $("#frNo").onclick = closeSheet;
     $("#frGo").onclick = async () => {
       const body = { confirm: $("#frWord").value, files: !!($("#frFiles") && $("#frFiles").checked),
-                     model: !!($("#frModel") && $("#frModel").checked), keep_key: $("#frKey") ? $("#frKey").checked : true };
+                     model: !!($("#frModel") && $("#frModel").checked) };
       $("#frGo").disabled = true;
       try { await api("/api/factory/reset", body); } catch (e) { $("#frGo").disabled = false; return toast(e.message); }
       try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}

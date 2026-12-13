@@ -3,8 +3,8 @@
 What goes: the data folder (brands, bots, teams, chats, runs, automations, settings, logs, setup state, Developer
 code, browser profiles), every saved password and key in Keychain / Credential Manager, what past videos left in the
 video maker, and, when the owner ticks it, the files folder and the office's AI model.
-What stays: GRIT AI Office itself, the product key when the owner keeps it, and the trial start date (a reset never
-restarts the trial). The office closes, a small helper erases the folders once it's gone, then starts it again.
+What stays: GRIT AI Office itself and everything about the licence: the product key, this computer's activation and
+the trial dates (a reset is never a way to start the trial again or to free a key). The office closes, a small helper erases the folders once it's gone, then starts it again.
 """
 import json
 import os
@@ -16,9 +16,7 @@ import urllib.request
 
 from . import db, store
 
-KEY_SETTINGS = ("_license.key", "_license.name", "_license.email", "_license.activation", "_license.activated",
-                "_license.device_seed", "_license.trial_start", "_license.last_seen")
-TRIAL_SETTINGS = ("_license.device_seed", "_license.trial_start", "_license.last_seen")
+LICENCE = "_license."  # every setting with this prefix survives a factory reset
 STOCK_SERVICE = "GRIT AI Office stock keys"
 GENERATED = ("brand", "media", "studio", "talkhead", "voice")  # video-engine/public folders filled by past videos
 
@@ -110,16 +108,11 @@ def plan():
             "installed": _installed()}
 
 
-def reset(keep_key=True, files=True, model=False):
-    """Erase now what can go while the office runs, then close it; a helper erases the folders and starts it again."""
+def reset(files=True, model=False):
+    """Erase now what can go while the office runs, then close it; a helper erases the folders and starts it again.
+    The licence is never touched: its settings are carried over and the key stays activated on GRIT's server."""
     from . import maintain, tools
-    carry = {k: db.get_setting(k) for k in (KEY_SETTINGS if keep_key else TRIAL_SETTINGS)}
-    if not keep_key and db.get_setting("_license.key"):
-        try:
-            from . import license
-            license.release()  # frees the key on GRIT's server so it can be used again
-        except Exception as e:
-            maintain.log_error("factory reset: release key", e)
+    carry = _licence_settings()
     for user, service in _vault_entries():
         try:
             tools.keychain_delete(user, service)
@@ -144,8 +137,15 @@ def reset(keep_key=True, files=True, model=False):
         targets += files_folders()
     _clear_video_engine()
     with open(carry_file(), "w", encoding="utf-8") as f:
-        json.dump({k: v for k, v in carry.items() if v}, f)
+        json.dump({k: v for k, v in carry.items() if v not in (None, "")}, f)
     _helper(targets)
+
+
+def _licence_settings():
+    """Every licence setting (all_settings() leaves out the hidden "_" ones, so read them directly)."""
+    with db._lock:
+        rows = db.conn().execute("SELECT key, value FROM settings WHERE key LIKE '\\_license.%' ESCAPE '\\'").fetchall()
+    return {r[0]: json.loads(r[1]) for r in rows}
 
 
 def _clear_video_engine():
@@ -227,14 +227,14 @@ def _helper(targets):
 
 
 def restore_carry():
-    """First start after a factory reset: put back the product key (or just the trial dates) and nothing else."""
+    """First start after a factory reset: put back the licence settings and nothing else."""
     path = carry_file()
     if not os.path.isfile(path):
         return
     try:
         with open(path, encoding="utf-8") as f:
             carry = json.load(f)
-        db.set_settings({k: v for k, v in carry.items() if k in KEY_SETTINGS and v})
+        db.set_settings({k: v for k, v in carry.items() if k.startswith(LICENCE)})
     except Exception:
         pass
     _rm(path)

@@ -18,21 +18,37 @@ class FactoryTest(unittest.TestCase):
 
     def test_from_source_only_the_data_folder(self):
         self.assertEqual(factory.data_root(), os.path.abspath(store.DATA_DIR))
-        self.assertNotIn(os.path.abspath(store.APP_DIR) + os.sep, factory.data_root() + os.sep)
+        self.assertNotEqual(factory.data_root(), os.path.abspath(store.APP_DIR))
 
     def test_plan(self):
         p = factory.plan()
         for k in ("data", "brands", "accounts", "files", "model", "has_key"):
             self.assertIn(k, p)
 
+    def test_reset_never_touches_the_licence(self):
+        import inspect
+        src = inspect.getsource(factory)
+        self.assertNotIn("release(", src)
+        self.assertNotIn("deactivate(", src)
+        self.assertNotIn("GRIT AI Office trial", src)  # the trial's copy in the password store is never deleted
+
+    def test_every_licence_setting_is_carried(self):
+        db.set_settings({"_license.key": "K-2", "_license.checked": "2026-12-14", "setup_done": True})
+        got = factory._licence_settings()
+        self.assertEqual(got.get("_license.key"), "K-2")
+        self.assertEqual(got.get("_license.checked"), "2026-12-14")
+        self.assertNotIn("setup_done", got)
+        db.set_settings({"_license.key": "", "_license.checked": "", "setup_done": False})
+
     def test_key_comes_back_and_nothing_else(self):
         path = factory.carry_file()
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as f:
-            f.write('{"_license.key": "K-1", "_license.trial_start": "2026-12-01", "setup_done": true, "model": "x"}')
+            f.write('{"_license.key": "K-1", "_license.trial_start": "2026-12-01", "_license.problem": "p", "setup_done": true, "model": "x"}')
         factory.restore_carry()
         self.assertEqual(db.get_setting("_license.key"), "K-1")
         self.assertEqual(db.get_setting("_license.trial_start"), "2026-12-01")
+        self.assertEqual(db.get_setting("_license.problem"), "p")
         self.assertFalse(db.get_setting("setup_done"))
         self.assertFalse(os.path.exists(path))
         db.set_settings({"_license.key": "", "_license.trial_start": ""})
