@@ -1315,7 +1315,7 @@ $("#openSettings").onclick = () => {
     <div class="field"><label>About your work</label><textarea id="sBiz" placeholder="One or two lines: what you do and who for. The team uses this.">${esc(s.business || "")}</textarea></div>
     <div class="two"><div class="field"><label>Assistant name</label><input id="sName" value="${esc(s.assistant_name)}"></div>
       <div class="field"><label>Model</label><select id="sModel">${(h.models.length ? h.models : [s.model]).map(m => `<option ${m === s.model ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></div></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 14px"><button class="pill-btn" id="sEngine">🖥 This computer & AI models</button><button class="pill-btn" id="sFolders">📁 Folders</button><button class="pill-btn" id="sSetup">✨ Run setup again</button><button class="pill-btn" id="sQuit">⏹ Quit the office</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 14px"><button class="pill-btn" id="sEngine">🖥 This computer & AI models</button><button class="pill-btn" id="sFolders">📁 Folders</button><button class="pill-btn" id="sSetup">✨ Run setup again</button><button class="pill-btn" id="sQuit">⏹ Quit the office</button><button class="pill-btn danger" id="sFactory">⚠️ Factory reset</button></div>
     ${window.Maintain ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 14px"><button class="pill-btn" id="sUpd">⬇ Updates</button><button class="pill-btn" id="sDev">🔗 Developer: connect your AI agent</button><button class="pill-btn" id="sBug">⚠ Report a problem</button><button class="pill-btn" id="sKey">Product key</button><button class="pill-btn" id="sAbout">About GRIT AI Office</button></div>` : ""}
     <label class="switch"><span>🔊 Speak replies out loud</span><input type="checkbox" id="sSpeak" ${s.speak_replies ? "checked" : ""}><span class="k"></span></label>
     <div class="field"><label>Look</label><div id="apPick">${appearancePicker()}</div><span class="hint">Pick Dark, Light or Midnight, then any accent colour.</span></div>
@@ -1353,6 +1353,7 @@ $("#openSettings").onclick = () => {
   $("#sFolders").onclick = () => openFolders();
   wireAppearance($("#apPick"));
   $("#sSetup").onclick = () => { closeSheet(); window.Setup && Setup.open(); };
+  $("#sFactory").onclick = () => window.Maintain && Maintain.openFactory();
   if (window.Maintain) { $("#sUpd").onclick = () => Maintain.openUpdates(); $("#sDev").onclick = () => Maintain.openDeveloper(); $("#sBug").onclick = () => Maintain.openReport(); $("#sAbout").onclick = () => Maintain.openAbout(); $("#sKey").onclick = () => Maintain.openLicense(); }
   $("#sQuit").onclick = async () => {
     if (!(await ask({ text: "Quit GRIT AI Office? Scheduled teams stop until you open it again.", ok: "Quit" }))) return;

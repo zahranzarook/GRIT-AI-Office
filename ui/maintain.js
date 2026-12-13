@@ -6,11 +6,15 @@
   function restartNow(note) {
     openSheet(`<h2>Restarting…</h2><div class="sub">${esc(note || "The office is starting again. This takes a few seconds.")}</div>`);
     api("/api/maintain/restart", {}).catch(() => {});
-    let tries = 0;
+    waitBack(60);
+  }
+  /* the office closes and starts again: reload this window once it answers */
+  function waitBack(limit, mustClose) {
+    let tries = 0, gone = false;
     const wait = () => setTimeout(async () => {
       tries++;
-      try { const r = await fetch("/", { cache: "no-store" }); if (r.ok && tries > 2) return location.reload(); } catch (e) {}
-      if (tries < 60) wait(); else openSheet(`<h2>Still starting</h2><div class="sub">Open GRIT AI Office again from your Applications or Start menu.</div>`);
+      try { const r = await fetch("/", { cache: "no-store" }); if (r.ok && tries > 2 && (gone || !mustClose)) return location.reload(); } catch (e) { gone = true; }
+      if (tries < limit) wait(); else openSheet(`<h2>Still starting</h2><div class="sub">Open GRIT AI Office again from your Applications or Start menu.</div>`);
     }, 1000);
     wait();
   }
@@ -23,8 +27,8 @@
     let body;
     if (u.available && !custom) body = `<div class="mt-card"><b>Version ${esc(u.version)} is available</b><span class="hint">You have ${esc(M.version)}.</span>
         ${u.notes ? `<div class="mt-notes">${esc(u.notes)}</div>` : ""}
-        <span class="hint">Download the new installer and open it. Your agents, departments, brands, videos and settings stay as they are.</span>
-        <div class="sheet-actions"><button class="pill-btn accent" id="muGet">⬇ Download version ${esc(u.version)}</button></div></div>`;
+        <span class="hint">${u.can_install ? "The office downloads it, installs it and restarts by itself in a minute or two." : "Download the new installer and open it."} Your agents, departments, brands, videos and settings stay as they are.</span>
+        <div class="sheet-actions">${u.can_install ? `<button class="pill-btn accent" id="muInstall">Update now</button>` : `<button class="pill-btn accent" id="muGet">⬇ Download version ${esc(u.version)}</button>`}</div></div>`;
     else if (u.available && custom) body = `<div class="mt-card"><b>Version ${esc(u.version)} is out</b>
         <span class="hint">You're in Custom mode, so official updates are paused. Return to Standard (Settings › Developer) to get it. Your custom copy is kept as a backup.</span>
         <div class="sheet-actions"><button class="pill-btn" id="muDev">Open Developer</button></div></div>`;
@@ -34,7 +38,54 @@
       <div class="sheet-actions"><button class="pill-btn" id="muCheck">Check again</button></div>`);
     $("#muCheck").onclick = () => openUpdates(true);
     if ($("#muGet")) $("#muGet").onclick = async () => { await api("/api/maintain/update", {}); toast("Download started in your browser"); };
+    if ($("#muInstall")) $("#muInstall").onclick = installNow;
     if ($("#muDev")) $("#muDev").onclick = () => openDeveloper();
+  }
+
+  /* Update now: the office downloads the new version, swaps it in and restarts; this window follows along */
+  async function installNow() {
+    const ver = (M && M.update && M.update.version) || "";
+    const show = (line, bar) => openSheet(`<h2>Updating to ${esc(ver)}</h2><div class="sub">${esc(line)}</div>
+      ${bar == null ? "" : `<div class="mt-prog"><i style="width:${Math.round(bar * 100)}%"></i></div>`}
+      <span class="hint" style="display:block;margin-top:10px">Keep the office open. Your work and settings stay as they are.</span>`);
+    show("Starting the download…", 0);
+    try { await api("/api/maintain/install", {}); } catch (e) { return failed(e.message); }
+    const mb = n => (n / 1048576).toFixed(0) + " MB";
+    const poll = async () => {
+      let i;
+      try { i = (await get(false)).update.install; } catch (e) { return show("Restarting with the new version…"), waitBack(180, true); }
+      if (i.state === "error") return failed(i.error);
+      if (i.state === "ready" || i.state === "restarting") { show("Installed. Restarting with the new version…"); return waitBack(180, true); }
+      show(i.total ? `Downloading… ${mb(i.done)} of ${mb(i.total)}` : `Downloading… ${mb(i.done)}`, i.total ? i.done / i.total : null);
+      setTimeout(poll, 800);
+    };
+    poll();
+    function failed(msg) {
+      openSheet(`<h2>Update didn't finish</h2><div class="sub">${esc(msg || "Something went wrong.")}</div>
+        <span class="hint">Nothing was changed. You can download the installer instead and open it yourself.</span>
+        <div class="sheet-actions"><button class="pill-btn accent" id="muGet2">⬇ Download the installer</button><button class="pill-btn" id="muRetry">Try again</button></div>`);
+      $("#muGet2").onclick = async () => { await api("/api/maintain/update", {}).catch(() => {}); toast("Download started in your browser"); };
+      $("#muRetry").onclick = installNow;
+    }
+  }
+
+  /* a new version: tell the owner with a popup as soon as the check finds it (and again later if they said Later) */
+  const SNOOZE = "grit-update-later";
+  async function updatePopup(tries) {
+    try { await get(false); } catch (e) { return setTimeout(() => updatePopup(tries + 1), 15000); }
+    const u = M.update;
+    if (!u.checked && tries < 20) return setTimeout(() => updatePopup(tries + 1), 6000);  // the check is still running
+    if (!u.available || M.mode === "custom" || (u.install || {}).state) return;
+    let later = {};
+    try { later = JSON.parse(localStorage.getItem(SNOOZE) || "{}"); } catch (e) {}
+    if (later.v === u.version && Date.now() - (later.at || 0) < 20 * 3600 * 1000) return;
+    if ($("#sheet").classList.contains("on")) return setTimeout(() => updatePopup(tries), 60000);  // don't cover what they're doing
+    openSheet(`<h2>A new version is ready</h2><div class="sub">GRIT AI Office ${esc(u.version)} · you have ${esc(M.version)}</div>
+      ${u.notes ? `<div class="mt-card"><div class="mt-notes">${esc(u.notes)}</div></div>` : ""}
+      <span class="hint" style="display:block;margin-top:10px">${u.can_install ? "It installs in a minute or two and the office restarts by itself." : "Download the new installer and open it."} Your agents, brands, videos and settings stay as they are.</span>
+      <div class="sheet-actions"><button class="pill-btn accent" id="upNow">${u.can_install ? "Update now" : "⬇ Download"}</button><button class="pill-btn" id="upLater">Later</button></div>`);
+    $("#upNow").onclick = () => u.can_install ? installNow() : api("/api/maintain/update", {}).then(() => toast("Download started in your browser"));
+    $("#upLater").onclick = () => { try { localStorage.setItem(SNOOZE, JSON.stringify({ v: u.version, at: Date.now() })); } catch (e) {} closeSheet(); };
   }
 
   /* ── Developer ── */
@@ -281,7 +332,6 @@
     else if (L && L.state !== "active" && L.state !== "trial") { text = "Your free trial has ended. Add your product key to keep working."; go = openLicense; cls = "lic"; }
     else if (L && L.state === "trial" && L.days_left <= 3) { text = "Free trial: " + L.days_left + " day" + (L.days_left === 1 ? "" : "s") + " left."; go = openLicense; cls = "lic"; }
     else if (M.mode === "custom" && M.failed && !M.running_custom) { text = "Your custom copy didn't start, so the official version is open."; go = openDeveloper; }
-    else if (M.update.available && M.mode !== "custom") { text = "Version " + M.update.version + " is available."; go = () => openUpdates(false); }
     if (!text) return;
     const bar = document.createElement("div");
     bar.className = "mt-bar " + cls;
@@ -291,8 +341,45 @@
     document.body.appendChild(bar);
   }
 
-  window.Maintain = { openUpdates, openDeveloper, openReport, openAbout, openLicense, lockCheck, notify };
+  /* Factory reset: erase everything and start as new, like resetting a phone */
+  async function openFactory() {
+    openSheet(`<h2>Factory reset</h2><div class="sub">Checking what's on this computer…</div>`);
+    let P;
+    try { P = await api("/api/factory/plan", {}); } catch (e) { return openSheet(`<h2>Factory reset</h2><div class="sub">${esc(e.message)}</div>`); }
+    const files = P.files || [], fileWords = files.map(f => `${esc(f.path)} (${f.files} file${f.files === 1 ? "" : "s"}, ${f.mb} MB)`).join("<br>");
+    openSheet(`<h2>⚠️ Factory reset</h2>
+      <div class="sub">This erases everything the office keeps on this computer and starts it as new, like resetting a phone. It can't be undone.</div>
+      <div class="mt-card fr-list"><b>Erased</b>
+        <span>• ${P.brands} brand${P.brands === 1 ? "" : "s"} with their logos, guides and video looks</span>
+        <span>• Every bot, team, department, chat, run, automation and setting, and the setup</span>
+        <span>• ${P.accounts ? P.accounts + " email account" + (P.accounts === 1 ? "" : "s") + ", their" : "Saved"} passwords, and every API key saved in ${navigator.platform.startsWith("Mac") ? "Keychain" : "Credential Manager"}</span>
+        <span>• What past videos left in the video maker, logs, restore points and Developer-mode code</span></div>
+      <div class="fr-opts">
+        ${files.length ? `<label class="fr-opt"><input type="checkbox" id="frFiles" checked><span><b>Also delete my files folder</b><small>${fileWords}<br>Reports, documents, videos and pictures the office made.</small></span></label>` : ""}
+        ${P.model ? `<label class="fr-opt"><input type="checkbox" id="frModel"><span><b>Also delete the AI model</b><small>${esc(P.model.name)} (${P.model.gb} GB). Setup downloads it again.</small></span></label>` : ""}
+        ${P.has_key ? `<label class="fr-opt"><input type="checkbox" id="frKey" checked><span><b>Keep my product key on this computer</b><small>Untick to remove it too. It's freed on GRIT's server so you can activate it again.</small></span></label>` : ""}
+      </div>
+      <span class="hint" style="display:block;margin:10px 0">GRIT AI Office itself stays installed. A reset never restarts the free trial.</span>
+      <label class="fr-type"><span>Type <b>ERASE</b> to confirm</span><input id="frWord" autocomplete="off" spellcheck="false" placeholder="ERASE"></label>
+      <div class="sheet-actions"><button class="pill-btn danger" id="frGo" disabled>Erase everything</button><button class="pill-btn" id="frNo">Cancel</button></div>`);
+    $("#frWord").oninput = () => { $("#frGo").disabled = $("#frWord").value.trim().toUpperCase() !== "ERASE"; };
+    $("#frNo").onclick = closeSheet;
+    $("#frGo").onclick = async () => {
+      const body = { confirm: $("#frWord").value, files: !!($("#frFiles") && $("#frFiles").checked),
+                     model: !!($("#frModel") && $("#frModel").checked), keep_key: $("#frKey") ? $("#frKey").checked : true };
+      $("#frGo").disabled = true;
+      try { await api("/api/factory/reset", body); } catch (e) { $("#frGo").disabled = false; return toast(e.message); }
+      try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
+      try { if (window.caches) (await caches.keys()).forEach(k => caches.delete(k)); } catch (e) {}
+      openSheet(`<h2>Erasing…</h2><div class="sub">The office closes, erases everything and starts again as new. This takes a few seconds.</div>`);
+      waitBack(120, true);
+    };
+  }
+
+  window.Maintain = { openUpdates, openDeveloper, openReport, openAbout, openLicense, lockCheck, notify, openFactory };
   setTimeout(notify, 4000);  // after the update check had a moment to run
+  setTimeout(() => updatePopup(0), 5000);
+  setInterval(() => updatePopup(0), 30 * 60 * 1000);  // the office stays open for days: new versions come in while it runs
   lockCheck();
   setInterval(lockCheck, 10 * 60 * 1000);  // the trial can end while the office is open
 })();

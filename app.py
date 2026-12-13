@@ -34,7 +34,7 @@ def has_module(name):
 
 # When the trial has ended without a product key the office is locked: only these still work
 LOCKED_OK = {"/api/license/activate", "/api/license/remove", "/api/license/release", "/api/license/check", "/api/quit",
-             "/api/maintain/report", "/api/maintain/update",
+             "/api/maintain/report", "/api/maintain/update", "/api/maintain/install", "/api/factory/plan", "/api/factory/reset",
              "/api/maintain/restart"}
 
 
@@ -412,6 +412,17 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": True})
             threading.Timer(0.5, lambda: os._exit(0)).start()
             return
+        if path in ("/api/factory/plan", "/api/factory/reset"):  # Settings › Factory reset
+            from core import factory
+            if path == "/api/factory/plan":
+                return self.send_json(factory.plan())
+            if (data.get("confirm") or "").strip().upper() != "ERASE":  # the warning sheet asks the owner to type ERASE
+                return self.send_json({"error": "Type ERASE to confirm."}, 400)
+            from core import db as _db
+            _db.audit("owner", "factory.reset")
+            self.send_json({"ok": True})
+            factory.reset(keep_key=bool(data.get("keep_key", True)), files=bool(data.get("files", True)), model=bool(data.get("model")))
+            return
         if path.startswith("/api/maintain/"):  # Settings › Developer and updates: all owner-pressed buttons
             from core import maintain
             act = path.rsplit("/", 1)[1]
@@ -436,6 +447,8 @@ class Handler(BaseHTTPRequestHandler):
             if act == "restart":
                 self.send_json({"ok": True})
                 return maintain.restart()
+            if act == "install":  # download the new version and put it in place; the office restarts by itself
+                return self.send_json(maintain.install_update())
             if act == "update":
                 link = maintain.status()["update"]["link"]
                 if not link:
@@ -620,6 +633,8 @@ def open_window(url):
 
 def main():
     os.makedirs(store.DATA_DIR, exist_ok=True)
+    from core import factory
+    factory.restore_carry()  # first start after a factory reset: the product key comes back, nothing else
     url = "http://127.0.0.1:%d/" % PORT
     if "--wait-free" in sys.argv:  # restarting: give the old office a moment to close
         import socket
@@ -647,7 +662,7 @@ def main():
     from core import license
     license.start_background()  # renews this computer's product key activation now and then
     maintain.log("Office started · version %s · %s mode" % (maintain.version(), "custom" if maintain.running_custom() else "standard"))
-    threading.Thread(target=maintain.check_updates, daemon=True).start()  # reads one small file: is there a newer version?
+    threading.Thread(target=maintain.keep_checking, daemon=True).start()  # reads one small file every few hours: is there a newer version?
     WINDOW["url"] = url
     wake.focus_window = focus_window
     if store.settings().get("wake_word"): wake.start()   # "Hey GRIT": prepares the offline voice model; the window does the listening
