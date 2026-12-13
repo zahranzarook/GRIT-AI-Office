@@ -416,7 +416,7 @@ def app_bundle():
     """The installed app this office runs from: the .app on a Mac, the install folder on Windows. "" when it runs from source."""
     if IS_MAC:
         p = os.path.abspath(OFFICIAL)
-        while p and p != "/" and not p.endswith(".app"):
+        while p and os.path.dirname(p) != p and not p.endswith(".app"):  # stops at the top of any drive
             p = os.path.dirname(p)
         return p if p.endswith(".app") and os.path.isdir(os.path.join(p, "Contents")) else ""
     if IS_WIN:
