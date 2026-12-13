@@ -9,6 +9,7 @@ import platform
 import re
 import subprocess
 import sys
+import time
 import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
@@ -174,9 +175,12 @@ def write_script(task, brand_id="", material="", role="", step=None):
     step = step or (lambda s: None)
     b = store.brand(brand_id) if brand_id else None
     step("Writing the video script for %s" % (b["name"] if b else "you"))
+    direction = store.style_direction(b) if b else ""
+    rules_text = (("THE OWNER'S VIDEO DIRECTION. Follow it exactly: it replaces every usual rule (length, structure, tone, "
+                   "hook, ending). Still write it as a script of spoken lines:\n" + direction) if direction else script_rules(b))
     msgs = [
         {"role": "system", "content": (role or "You are a top short-form video scriptwriter.") + " "
-         + script_rules(b) + "\nNo preamble, no explanations. Reply in English.\n\nBRAND:\n" + brand_card(b)},
+         + rules_text + "\nNo preamble, no explanations. Reply in English.\n\nBRAND:\n" + brand_card(b)},
         {"role": "user", "content": task + (("\n\nRESEARCH (use only these facts):\n" + material[:6500]) if material else
                                             "\n\n(No research available: keep to well-known, certain facts.)")},
     ]
@@ -604,7 +608,7 @@ def fix_voiceover_prompt(text, problems, research):
 def chatgpt_handoff(text, brand_id=""):
     """Free polish: open ChatGPT in the browser with the draft pre-filled (and copied to the clipboard)."""
     b = store.brand(brand_id) if brand_id else None
-    prompt = store.settings()["polish_prompt"].format(brand=brand_card(b), text=text.strip())
+    prompt = store.polish_prompt(brand_card(b), text.strip())
     copied = copy_to_clipboard(prompt)
     if len(prompt) < 6000:
         url = "https://chatgpt.com/?" + urllib.parse.urlencode({"q": prompt})
@@ -804,46 +808,95 @@ def fetch_emails(account, count=15, password=None):
             pass
 
 
-def summarize_emails(instruction="", role="", step=None):
+def inbox_folder(acc):
+    """Each email account has its own folder: AI Office Files › Inbox › <label or address>."""
+    name = re.sub(r"[^\w @.&'-]+", "", acc.get("label") or acc.get("user") or "Email").strip(" .") or "Email"
+    return os.path.join(store.STUDIO_DIR, "Inbox", name[:60])
+
+
+def summarize_account(acc, instruction="", role="", step=None, count=15):
+    """One account's summary, saved in its own folder with the date. Returns {label, user, text, emails, path, error}."""
     step = step or (lambda s: None)
-    s = store.settings()
-    accounts = s.get("email_accounts") or []
-    if not accounts:
-        raise RuntimeError("No email account yet. Add one in the Inbox tab.")
-    mails, errors = [], []
-    for acc in accounts:
-        step("Reading %s" % (acc.get("label") or acc["user"]))
-        try:
-            mails += fetch_emails(acc, int(s.get("email_count", 15)))
-        except Exception as e:
-            errors.append("%s: %s" % (acc["user"], e))
+    label = acc.get("label") or acc["user"]
+    step("Reading %s" % label)
+    try:
+        mails = fetch_emails(acc, count)
+    except Exception as e:
+        return {"label": label, "user": acc["user"], "text": "", "emails": [], "path": "", "error": str(e)}
     if not mails:
-        raise RuntimeError("Couldn't read email. " + " | ".join(errors))
-    step("Summarising %d emails" % len(mails))
-    listing = "\n\n".join("#%d | %s | From: %s | Subject: %s\n%s" % (
-        i + 1, m["account"], m["from"], m["subject"], m["snippet"]) for i, m in enumerate(mails))
+        return {"label": label, "user": acc["user"], "text": "No new email.", "emails": [], "path": "", "error": ""}
+    step("Summarising %d emails in %s" % (len(mails), label))
+    listing = "\n\n".join("#%d | From: %s | Subject: %s\n%s" % (i + 1, m["from"], m["subject"], m["snippet"])
+                           for i, m in enumerate(mails))
     msgs = [
-        {"role": "system", "content": (role or "You are an executive assistant.") + " Summarise the inbox for a busy founder. "
+        {"role": "system", "content": (role or "You are an executive assistant.") + " Summarise this inbox for a busy founder. "
          "Format: '🔴 Needs action' (with who, what, deadline), '🟡 Worth knowing', '⚪ Skip' (one line: newsletters, promos). "
          "Reference emails as #n. Be brief. Never invent details. " + llm.language_rule(instruction)},
-        {"role": "user", "content": (instruction or "Summarise my inbox.") + "\n\nEMAILS:\n" + listing},
+        {"role": "user", "content": (instruction or "Summarise my inbox.") + "\n\nEMAILS (%s):\n" % label + listing},
     ]
-    summary = llm.chat(msgs, temperature=0.2)
-    if errors:
-        summary += "\n\n⚠️ " + " | ".join(errors)
-    return summary, mails
+    text = llm.chat(msgs, temperature=0.2)
+    folder = inbox_folder(acc)
+    path = ""
+    try:
+        os.makedirs(folder, exist_ok=True)
+        stamp = time.strftime("%Y-%m-%d %H%M")
+        body = text + "\n\n---\nEMAILS\n" + "\n".join("#%d %s · %s · %s" % (i + 1, m.get("date", "")[:16], m["from"], m["subject"])
+                                                     for i, m in enumerate(mails))
+        try:
+            from . import word
+            path = word.save_docx(folder, "%s - Inbox summary" % stamp, body, "%s · %s" % (label, time.strftime("%d %b %Y, %H:%M")))
+        except Exception:
+            path = os.path.join(folder, "%s - Inbox summary.md" % stamp)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("# %s · %s\n\n%s\n" % (label, time.strftime("%d %b %Y %H:%M"), body))
+    except Exception:
+        path = ""
+    return {"label": label, "user": acc["user"], "text": text, "emails": mails, "path": path, "error": ""}
+
+
+def summarize_emails(instruction="", role="", step=None, account=""):
+    """Every account (or just `account`) summarised on its own and saved in its own dated folder.
+    Returns (all summaries as one text with a heading per account, every email, the per-account results)."""
+    step = step or (lambda s: None)
+    s = store.settings()
+    accounts = [a for a in s.get("email_accounts") or [] if not account or a["user"] == account]
+    if not accounts:
+        raise RuntimeError("No email account yet. Add one in the Inbox tab." if not account else "That email account isn't connected.")
+    parts = [summarize_account(a, instruction, role, step, int(s.get("email_count", 15))) for a in accounts]
+    if not any(p["text"] for p in parts):
+        raise RuntimeError("Couldn't read email. " + " | ".join("%s: %s" % (p["label"], p["error"]) for p in parts if p["error"]))
+    text = "\n\n".join("## %s\n%s" % (p["label"], p["text"] if p["text"] else "⚠️ Couldn't read it: " + p["error"]) for p in parts) \
+        if len(parts) > 1 else (parts[0]["text"] or "⚠️ " + parts[0]["error"])
+    mails = [dict(m, account=p["label"]) for p in parts for m in p["emails"]]
+    return text, mails, parts
 
 
 # ───────────────────────── voice (natural neural voices) ─────────────────────────
 
-# Free Microsoft neural voices (edge-tts, needs internet). All male.
+# Free Microsoft neural voices (edge-tts, needs internet): men and women, several English accents.
 VOICES = {
-    "en-GB-RyanNeural": "Ryan · British, calm",
-    "en-US-AndrewMultilingualNeural": "Andrew · American, warm",
-    "en-US-BrianMultilingualNeural": "Brian · American, relaxed",
-    "en-GB-ThomasNeural": "Thomas · British, deep",
-    "en-US-ChristopherNeural": "Christopher · American, steady",
-    "en-AU-WilliamMultilingualNeural": "William · Australian",
+    "en-GB-RyanNeural": "Ryan · British man, calm",
+    "en-US-AndrewMultilingualNeural": "Andrew · American man, warm",
+    "en-US-BrianMultilingualNeural": "Brian · American man, relaxed",
+    "en-GB-ThomasNeural": "Thomas · British man, deep",
+    "en-US-ChristopherNeural": "Christopher · American man, steady",
+    "en-AU-WilliamMultilingualNeural": "William · Australian man",
+    "en-US-GuyNeural": "Guy · American man, energetic",
+    "en-US-EricNeural": "Eric · American man, friendly",
+    "en-IN-PrabhatNeural": "Prabhat · Indian man",
+    "en-CA-LiamNeural": "Liam · Canadian man",
+    "en-US-AvaMultilingualNeural": "Ava · American woman, bright",
+    "en-US-EmmaMultilingualNeural": "Emma · American woman, friendly",
+    "en-US-JennyNeural": "Jenny · American woman, clear",
+    "en-US-AriaNeural": "Aria · American woman, confident",
+    "en-GB-SoniaNeural": "Sonia · British woman, polished",
+    "en-GB-LibbyNeural": "Libby · British woman, warm",
+    "en-AU-NatashaNeural": "Natasha · Australian woman",
+    "en-IN-NeerjaNeural": "Neerja · Indian woman",
+    "en-CA-ClaraNeural": "Clara · Canadian woman",
+    "en-IE-EmilyNeural": "Emily · Irish woman",
+    "en-ZA-LeahNeural": "Leah · South African woman",
+    "en-NZ-MollyNeural": "Molly · New Zealand woman",
 }
 DEFAULT_VOICE = "en-GB-RyanNeural"
 

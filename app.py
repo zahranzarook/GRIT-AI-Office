@@ -15,7 +15,7 @@ import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from core import runtime
+from core import formats, runtime
 runtime.patch_windows()  # Windows: find npm/npx and run helper programs without console windows
 from core import wake, agent, gemini, groq, llm, models, permissions, rules, store, tools  # noqa: E402
 
@@ -45,12 +45,16 @@ def public_state():
         "bots": store.bots(),
         "brands": store.brands(),
         "departments": store.departments(),
-        "video_styles": [{"id": i, "name": n, "looks": d, "best": w} for i, n, d, w in store.VIDEO_STYLES],
+        "video_styles": [{"id": i, "name": n, "looks": d, "best": w, "cat": store.STYLE_CATEGORY.get(i, "create"),
+                          "settings": [{"key": k, "kind": kind, "label": lab} for k, kind, lab in formats.settings_for(i)] if i in formats.FORMATS else [],
+                          "defaults": dict(formats.clean_settings(i, {}), **dict(zip(("bg", "ink", "accent"), formats.PALETTE.get(i, ()))))
+                          if i in formats.FORMATS else {}} for i, n, d, w in store.VIDEO_STYLES],
+        "style_categories": formats.CATEGORIES,
         "history": agent.STATE["history"][-30:],
         "meeting": agent.MEETING[-30:],
         "office": agent.office_status(),
         "runs": [dict({k: v for k, v in r.items() if k != "full"}, has_full=bool(r.get("full")))
-                 for r in store.load("runs", [])[:30]],  # the full reports load on click (/api/runlog)
+                 for r in store.load("runs", [])[:200]],  # the full reports load on click (/api/runlog)
         "health": dict(llm.health(), ddgs=has_module("ddgs"), mac=tools.IS_MAC,
                        gemini=bool(gemini.get_key()), groq=groq.has_key(), word=has_module("docx"),
                        edge=has_module("edge_tts")),
@@ -158,6 +162,8 @@ class Handler(BaseHTTPRequestHandler):
             runs = store.load("runs", [])
             i = int((query.get("i", ["0"])[0] or 0))
             self.send_json(runs[i] if 0 <= i < len(runs) else {})
+        elif path == "/api/jobs":  # the floating work box: running and recently finished work
+            self.send_json({"jobs": agent.live_jobs()})
         elif path.startswith("/api/job/"):
             job = agent.JOBS.get(path.split("/")[-1])
             self.send_json(job or {"status": "missing"})
@@ -524,10 +530,17 @@ class Handler(BaseHTTPRequestHandler):
             st = data.get("style") or {}
             if not str(st.get("name") or "").strip():
                 return self.send_json({"error": "Give your style a name."}, 400)
-            if st.get("base") not in [x[0] for x in store.VIDEO_STYLES]:
-                st["base"] = "matte"
-            st["id"] = st.get("id") or store.new_id("style")
-            st = {k: str(st.get(k) or "").strip()[:600] for k in ("id", "name", "base", "accent", "bg", "ink", "font", "notes")}
+            if st.get("direction"):  # the owner's own written direction: the video director follows it exactly
+                if not str(st.get("direction") or "").strip():
+                    return self.send_json({"error": "Write your video direction."}, 400)
+                st["id"] = st.get("id") or store.new_id("style")
+                st = dict({k: str(st.get(k) or "").strip()[:200] for k in ("id", "name")},
+                          direction=str(st.get("direction") or "").strip()[:8000])
+            else:
+                if st.get("base") not in [x[0] for x in store.VIDEO_STYLES]:
+                    st["base"] = "matte"
+                st["id"] = st.get("id") or store.new_id("style")
+                st = {k: str(st.get(k) or "").strip()[:600] for k in ("id", "name", "base", "accent", "bg", "ink", "font", "notes")}
             items = [x for x in store.settings().get("custom_styles") or [] if x.get("id") != st["id"]] + [st]
             store.save_settings({"custom_styles": items})
             return self.send_json({"custom_styles": items, "id": "custom:" + st["id"]})
@@ -558,10 +571,17 @@ class Handler(BaseHTTPRequestHandler):
             accounts = [a for a in store.settings()["email_accounts"] if a["user"] != user]
             store.save_settings({"email_accounts": accounts})
             return self.send_json({"ok": True, "accounts": accounts})
+        if path == "/api/email/folder":  # an account's own folder of dated summaries
+            acc = next((a for a in store.settings().get("email_accounts") or [] if a["user"] == data.get("user")), None)
+            if not acc:
+                return self.send_json({"error": "That email account isn't connected."}, 404)
+            f = tools.inbox_folder(acc)
+            os.makedirs(f, exist_ok=True)
+            return self.send_json({"path": f})
         if path == "/api/email/summary":
             def job(step):
-                summary, mails = tools.summarize_emails(data.get("instruction", ""), step=step)
-                return {"text": summary, "emails": mails}
+                summary, mails, parts = tools.summarize_emails(data.get("instruction", ""), step=step, account=data.get("account", ""))
+                return {"text": summary, "emails": mails, "accounts": parts}
             return self.send_json({"job": agent.start_job("email", job)})
 
         self.send_error(404)

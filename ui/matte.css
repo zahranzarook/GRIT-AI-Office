@@ -229,3 +229,43 @@ a.pill-btn{text-decoration:none}
 .su-path{margin:6px 0 0;word-break:break-all;font-size:13px;color:var(--mt-ink-soft)}
 .su-folders li{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .su-folders li span{min-width:0;word-break:break-all}
+/* Recent runs: brand folders → numbered runs (13122026-01) → each step */
+.rf{border:1px solid var(--mt-rim, var(--line));border-radius:16px;margin:0 0 10px;overflow:hidden}
+.rf-hd,.rr-hd{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:11px 14px;cursor:pointer}
+.rf-hd b{font-size:14px}
+.rf-meta,.rr-meta{margin-left:auto;font-size:12px;opacity:.6;white-space:nowrap}
+.rf-car{transition:transform .15s;opacity:.6}
+.rf.open>.rf-hd .rf-car,.rr.open>.rr-hd .rf-car{transform:rotate(90deg)}
+.rf-body,.rr-body{display:none}
+.rf.open>.rf-body{display:block;padding:0 10px 10px}
+.rr{border-top:1px solid var(--mt-rim, var(--line))}
+.rr-hd{padding:9px 6px;font-size:13px}
+.rr-id{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;font-weight:600}
+.rr-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.85}
+.rr.open>.rr-body{display:grid;gap:6px;padding:2px 0 10px 26px}
+.rr-body .run{cursor:pointer}
+/* the floating work box */
+.wd{position:fixed;right:18px;bottom:96px;z-index:180;width:min(360px,calc(100vw - 36px));display:flex;flex-direction:column-reverse;gap:8px;font-size:13px}
+.wd-pill{all:unset;box-sizing:border-box;align-self:flex-end;display:flex;align-items:center;gap:10px;max-width:100%;padding:10px 14px;border-radius:999px;cursor:pointer;
+  background:var(--mt-bg, #1b1d1c);color:var(--mt-ink, #eee);border:1px solid var(--mt-rim, rgba(255,255,255,.12));box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.wd-head{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wd-dot{width:8px;height:8px;border-radius:50%;background:#7c8a7c;flex:none}
+.wd.busy .wd-dot{background:var(--accent, #83A94B);animation:wdpulse 1.2s ease-in-out infinite}
+@keyframes wdpulse{50%{opacity:.35}}
+.wd-car{opacity:.6;font-weight:700}
+.wd-list{max-height:min(60vh,520px);overflow:auto;display:grid;gap:8px;padding:12px;border-radius:18px;
+  background:var(--mt-bg, #1b1d1c);color:var(--mt-ink, #eee);border:1px solid var(--mt-rim, rgba(255,255,255,.12));box-shadow:0 16px 40px rgba(0,0,0,.4)}
+.wd-job{display:grid;gap:6px;padding:10px;border-radius:12px;border:1px solid var(--mt-rim, rgba(255,255,255,.1))}
+.wd-jh{display:flex;align-items:center;gap:8px}
+.wd-jh b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wd-jh .act{margin-left:auto;padding:2px 8px}
+.wd-run{font-family:ui-monospace,Menlo,monospace;font-size:11px;opacity:.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wd-step{font-size:12px;opacity:.55;padding-left:8px;border-left:2px solid transparent}
+.wd-step.now{opacity:1;border-left-color:var(--accent, #83A94B)}
+.wd-job .pill-btn{justify-self:start}
+.bot-about{margin:2px 0 10px;padding:12px 14px;border-radius:14px;border:1px solid var(--mt-rim, var(--line))}
+.bot-about p{margin:0;line-height:1.45}
+.bot-about p+p{margin-top:6px}
+.acc-btns{margin-left:auto;display:flex;gap:6px}
+.inbox-acc{margin:0 0 16px}
+.inbox-list summary{cursor:pointer;opacity:.75;margin:6px 0}

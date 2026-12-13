@@ -433,20 +433,123 @@ function renderBots() {
     toast((r.stopped || []).length ? `Stopped ${botById(b.dataset.stop)?.name || "them"}` : `${botById(b.dataset.stop)?.name || "They"} isn't working on anything`);
   });
   const unfinished = r => /NOT FINISHED|❌|ERROR|used all \d+ steps|stopped early/i.test(r.full || r.preview || "");
-  $("#runs").innerHTML = (S.runs || []).slice(0, 8).map((r, i) => `
-    <div class="run" data-runlog="${i}" style="cursor:pointer" title="Open the full report"><span>${r.status === "error" ? "❌" : unfinished(r) ? "⚠️" : "✅"}</span><div><b>${esc(r.name)}</b>${r.status === "error" ? ` <span class="tag" style="color:#ffb3b5">error</span>` : unfinished(r) ? ` <span class="tag">not finished</span>` : ""}<div class="pv">${esc(r.preview)}</div></div><span class="t">${esc(r.at)}</span></div>`).join("")
-    || `<div class="empty">No runs yet. Tap Run on a bot.</div>`;
-  $$("[data-runlog]").forEach(el => el.onclick = async () => {
-    const r = Object.assign({}, S.runs[+el.dataset.runlog], await api("/api/runlog?i=" + el.dataset.runlog).catch(() => ({})));
-    const text = r.full || r.preview || "";
-    openSheet(`<h2>${r.status === "error" ? "❌" : unfinished(r) ? "⚠️" : "✅"} ${esc(r.name)}</h2>
-      <div class="sub">${esc(r.at)}${r.seconds ? " · " + Math.round(r.seconds / 60 * 10) / 10 + " min" : ""} · ${r.status === "error" ? "Error" : unfinished(r) ? "Not finished" : "Done"}${r.full ? "" : " · (older run: only the preview was saved)"}</div>
-      <div class="${isSi(text) ? "si" : ""}" style="display:block;white-space:pre-wrap;max-height:62vh;overflow:auto;user-select:text;padding:14px 16px;border-radius:14px;background:var(--glass2);border:1px solid var(--line);font-size:13px;line-height:1.55">${esc(text)}</div>
-      <div class="sheet-actions"><button class="pill-btn" id="rlCopy">Copy</button>${r.path ? `<button class="pill-btn accent" id="rlOpen">Show in folder</button>` : ""}</div>`);
-    $("#rlCopy").onclick = () => api("/api/copy", { text }).then(() => toast("Copied"));
-    if (r.path) $("#rlOpen").onclick = () => api("/api/open", { path: r.path, reveal: true });
-  });
+  renderRuns();
 }
+
+/* ───────── recent runs: brand folders → runs numbered by day (13122026-01) → each person's step ───────── */
+const unfinishedRun = r => /NOT FINISHED|❌|ERROR|used all \d+ steps|stopped early/i.test(r.full || r.preview || "");
+const runIcon = r => r.status === "error" ? "❌" : unfinishedRun(r) ? "⚠️" : "✅";
+let RUNS_OPEN = (() => { try { return JSON.parse(localStorage.getItem("grit.runsOpen") || "{}"); } catch (e) { return {}; } })();
+function saveRunsOpen() { try { localStorage.setItem("grit.runsOpen", JSON.stringify(RUNS_OPEN)); } catch (e) {} }
+function niceAt(at) {  // "2026-12-13 18:20" → "13 Dec, 18:20" (today: just the time)
+  const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(at || ""); if (!m) return at || "";
+  const today = new Date().toISOString().slice(0, 10) === `${m[1]}-${m[2]}-${m[3]}`;
+  return today ? m[4] : `${+m[3]} ${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[+m[2] - 1]}, ${m[4]}`;
+}
+function runGroups() {
+  // older runs (before run numbers) each become their own run, filed by the brand in their name
+  const brands = new Map();
+  (S.runs || []).forEach((r, i) => {
+    const brand = r.brand || (r.name || "").split(" · ")[1] || "General";
+    const day = (r.at || "").slice(0, 10).split("-").reverse().join("");
+    const id = r.run || (day + "-" + "·" + i);
+    if (!brands.has(brand)) brands.set(brand, new Map());
+    const runs = brands.get(brand);
+    if (!runs.has(id)) runs.set(id, { id, label: r.run || "Earlier run", title: r.title || r.name, at: r.at, steps: [] });
+    runs.get(id).steps.push(Object.assign({ i }, r));
+  });
+  return [...brands].map(([name, runs]) => ({ name, runs: [...runs.values()].map(x => {
+    x.steps.reverse();  // first step first
+    x.state = x.steps.some(s => s.status === "error") ? "error" : x.steps.some(unfinishedRun) ? "warn" : "done";
+    return x;
+  }) }));
+}
+function renderRuns() {
+  const groups = runGroups();
+  if (!groups.length) { $("#runs").innerHTML = `<div class="empty">No runs yet. Tap Run on a bot or start a team.</div>`; return; }
+  const live = new Map((WORK.jobs || []).filter(j => j.status === "running" && j.run).map(j => [j.run + "|" + j.brand, j]));
+  $("#runs").innerHTML = groups.map((g, gi) => {
+    const open = RUNS_OPEN["b:" + g.name] ?? gi === 0;
+    const last = g.runs[0];
+    return `<div class="rf ${open ? "open" : ""}" data-rf="${esc(g.name)}">
+      <button class="rf-hd" data-rftoggle="${esc(g.name)}"><span class="rf-ic">📁</span><b>${esc(g.name)}</b>
+        <span class="rf-meta">${g.runs.length} run${g.runs.length === 1 ? "" : "s"} · last ${esc(niceAt(last.at))}</span><span class="rf-car">›</span></button>
+      <div class="rf-body">${g.runs.map(run => {
+        const ropen = RUNS_OPEN["r:" + g.name + "|" + run.id], working = live.get(run.label + "|" + g.name);
+        const icon = working ? "⏳" : run.state === "error" ? "❌" : run.state === "warn" ? "⚠️" : "✅";
+        return `<div class="rr ${ropen ? "open" : ""}" data-rr="${esc(g.name + "|" + run.id)}">
+          <button class="rr-hd" data-rrtoggle="${esc(g.name + "|" + run.id)}"><span>${icon}</span><span class="rr-id">${esc(run.label)}</span>
+            <span class="rr-t">${esc(run.title || "")}</span><span class="rr-meta">${run.steps.length} step${run.steps.length === 1 ? "" : "s"} · ${esc(niceAt(run.at))}</span><span class="rf-car">›</span></button>
+          <div class="rr-body">${run.steps.map(st => `<div class="run" data-runlog="${st.i}" title="Open the full report"><span>${runIcon(st)}</span>
+            <div><b>${esc(st.step || st.name)}</b>${st.status === "error" ? ` <span class="tag" style="color:#ffb3b5">error</span>` : unfinishedRun(st) ? ` <span class="tag">not finished</span>` : ""}<div class="pv">${esc(st.preview)}</div></div>
+            <span class="t">${esc((st.at || "").slice(11))}</span></div>`).join("")}</div></div>`;
+      }).join("")}</div></div>`;
+  }).join("");
+  $$("[data-rftoggle]").forEach(b => b.onclick = () => { const k = "b:" + b.dataset.rftoggle; RUNS_OPEN[k] = !b.parentElement.classList.contains("open"); saveRunsOpen(); b.parentElement.classList.toggle("open", RUNS_OPEN[k]); });
+  $$("[data-rrtoggle]").forEach(b => b.onclick = () => { const k = "r:" + b.dataset.rrtoggle; RUNS_OPEN[k] = !b.parentElement.classList.contains("open"); saveRunsOpen(); b.parentElement.classList.toggle("open", RUNS_OPEN[k]); });
+  $$("[data-runlog]").forEach(el => el.onclick = () => openRunLog(+el.dataset.runlog));
+}
+async function openRunLog(i) {
+  const r = Object.assign({}, S.runs[i], await api("/api/runlog?i=" + i).catch(() => ({})));
+  const text = r.full || r.preview || "";
+  openSheet(`<h2>${runIcon(r)} ${esc(r.step || r.name)}</h2>
+    <div class="sub">${r.run ? esc((r.brand || "") + " · " + r.run + " · ") : ""}${esc(r.at)}${r.seconds ? " · " + Math.round(r.seconds / 60 * 10) / 10 + " min" : ""} · ${r.status === "error" ? "Error" : unfinishedRun(r) ? "Not finished" : "Done"}${r.full ? "" : " · (older run: only the preview was saved)"}</div>
+    <div class="${isSi(text) ? "si" : ""}" style="display:block;white-space:pre-wrap;max-height:62vh;overflow:auto;user-select:text;padding:14px 16px;border-radius:14px;background:var(--glass2);border:1px solid var(--line);font-size:13px;line-height:1.55">${esc(text)}</div>
+    <div class="sheet-actions"><button class="pill-btn" id="rlCopy">Copy</button>${r.path ? `<button class="pill-btn accent" id="rlOpen">Show in folder</button>` : ""}</div>`);
+  $("#rlCopy").onclick = () => api("/api/copy", { text }).then(() => toast("Copied"));
+  if (r.path) $("#rlOpen").onclick = () => api("/api/open", { path: r.path, reveal: true });
+}
+function showRun(brand, runId) {  // from the work box: open that run in Recent runs
+  RUNS_OPEN["b:" + brand] = true; RUNS_OPEN["r:" + brand + "|" + runId] = true; saveRunsOpen();
+  const go = () => { renderRuns(); const el = document.querySelector(`[data-rr="${CSS.escape(brand + "|" + runId)}"]`); el && el.scrollIntoView({ behavior: "smooth", block: "center" }); };
+  document.querySelector(".tabs button[data-view=bots]")?.click();
+  load().then(go);
+}
+
+/* ───────── the floating work box: every running team or bot, one click away from any screen ───────── */
+const WORK = { jobs: [], open: false, hidden: new Set(), timer: null };
+try { WORK.open = localStorage.getItem("grit.workOpen") === "1"; } catch (e) {}
+async function pollWork() {
+  clearTimeout(WORK.timer);
+  let jobs = [];
+  try { jobs = (await api("/api/jobs")).jobs || []; } catch (e) { jobs = WORK.jobs; }
+  const wasRunning = new Set(WORK.jobs.filter(j => j.status === "running").map(j => j.id));
+  const finished = jobs.filter(j => j.status !== "running" && wasRunning.has(j.id));
+  if (finished.length) load();  // a run just finished: refresh Recent runs
+  if (jobs.some(j => j.status === "running" && !WORK.jobs.some(x => x.id === j.id))) WORK.open = true;  // new work: show it
+  WORK.jobs = jobs;
+  drawWork();
+  WORK.timer = setTimeout(pollWork, jobs.some(j => j.status === "running") ? 1500 : 6000);
+}
+function drawWork() {
+  let box = $("#workDock");
+  const jobs = WORK.jobs.filter(j => !WORK.hidden.has(j.id));
+  if (!jobs.length) { box && box.remove(); return; }
+  if (!box) { box = document.createElement("div"); box.id = "workDock"; document.body.appendChild(box); }
+  const running = jobs.filter(j => j.status === "running");
+  const head = running.length ? `${running.length} working · ${esc(running[0].title || "Your team")}` : `${jobs.length} finished`;
+  box.className = "wd " + (WORK.open ? "open" : "") + (running.length ? " busy" : "");
+  box.innerHTML = `<button class="wd-pill" id="wdToggle" title="${WORK.open ? "Minimise" : "Show what your team is doing"}"><span class="wd-dot"></span><span class="wd-head">${head}</span><span class="wd-car">${WORK.open ? "–" : "+"}</span></button>
+    ${WORK.open ? `<div class="wd-list">${jobs.map(j => {
+      const bad = j.status === "error" || j.outcome === "error";
+      const st = j.status === "running" ? "⏳" : j.status === "stopped" ? "⏹" : bad ? "⚠️" : "✅";
+      const mins = Math.max(1, Math.round(((j.ended || Date.now() / 1000) - j.started) / 60));
+      const last = j.status === "running" ? null : j.status === "stopped" ? "Stopped" : j.status === "error" ? "Couldn't finish: " + j.error
+        : bad ? `Finished with a problem after ${mins} min. Open it to see what happened.` : `Finished in ${mins} min`;
+      return `<div class="wd-job"><div class="wd-jh"><span>${st}</span><b>${esc(j.title || (j.kind === "team" ? "Team" : "Bot"))}</b>
+        ${j.status === "running" ? `<button class="act" data-wdstop="${j.id}" title="Stop">■</button>` : `<button class="act" data-wdhide="${j.id}" title="Clear">✕</button>`}</div>
+        ${j.run ? `<div class="wd-run">📁 ${esc(j.brand)} › ${esc(j.run)}</div>` : ""}
+        <div class="wd-steps">${(last ? j.steps.slice(-2) : j.steps.slice(-4)).map((s, k, a) => `<div class="wd-step ${!last && k === a.length - 1 ? "now" : ""}">${esc(s)}</div>`).join("") || (last ? "" : `<div class="wd-step now">Starting…</div>`)}
+          ${last ? `<div class="wd-step now">${esc(last)}</div>` : ""}</div>
+        ${j.run && j.status !== "running" ? `<button class="pill-btn" data-wdshow="${esc(j.brand + "|" + j.run)}">Open in Recent runs</button>` : ""}</div>`;
+    }).join("")}</div>` : ""}`;
+  $("#wdToggle").onclick = () => { WORK.open = !WORK.open; try { localStorage.setItem("grit.workOpen", WORK.open ? "1" : "0"); } catch (e) {} drawWork(); };
+  $$("[data-wdstop]", box).forEach(b => b.onclick = () => api("/api/job/stop", { id: b.dataset.wdstop }).then(() => toast("Stopping…")).catch(e => toast(e.message)));
+  $$("[data-wdhide]", box).forEach(b => b.onclick = () => { WORK.hidden.add(b.dataset.wdhide); drawWork(); });
+  $$("[data-wdshow]", box).forEach(b => b.onclick = () => { const [br, id] = b.dataset.wdshow.split("|"); showRun(br, id); });
+}
+function watchWork() { WORK.open = true; pollWork(); }  // a run just started from a sheet
+pollWork();
 $("#newBot").onclick = () => newHire();
 
 /* ───────── departments: each its own office; teams pass work along in order ───────── */
@@ -573,6 +676,7 @@ async function runTeamSheet(did, tid) {
     const out = $("#rtOut"); out.innerHTML = `<div class="thinking" style="margin-top:12px"><div class="step">Starting</div></div>`;
     try {
       const { job } = await api("/api/departments/run", { department: did, team: tid, input: $("#rtIn").value });
+      watchWork();
       const results = await waitJob(job, st => { $(".thinking", out).innerHTML = st.slice(-5).map(s => `<div class="step">${esc(s)}</div>`).join(""); });
       out.innerHTML = results.map((r, i) => `<div class="result"><div class="hd">${esc(r.emoji)} ${esc(r.name)} <span class="tag">${r.status === "done" ? r.seconds + "s" : "error"}</span></div>
         ${r.notes ? `<div class="note" style="white-space:pre-wrap;margin:0 0 8px">${esc(r.notes)}</div>` : ""}<div class="out ${isSi(r.output) ? "si" : ""}">${esc(r.output)}</div><div class="actions" data-i="${i}"></div></div>`).join("");
@@ -674,25 +778,47 @@ function editBot(id, preset) {
   if (id) $("#bDel").onclick = async () => { if (!(await ask({ text: `Delete ${b.name}?`, ok: "Delete", danger: true }))) return; await api("/api/bots/delete", { id }); closeSheet(); load(); };
 }
 
+/* who each starter teammate is, what they hand back, and an example job (hires use their own role and task) */
+const BOT_ABOUT = {
+  manager: ["Checks the team's drafts for quality and gives you short, honest reports on what's done and what isn't.", "A short report or a reviewed draft with notes.", "Review this caption and tell me what to fix: …"],
+  researcher: ["Searches the web, reads the best sources and sums up the key facts, numbers and links.", "A clear summary with the facts and source links, saved as a file.", "Find the latest prices for sourdough classes in Dubai"],
+  writer: ["Writes posts, articles and video scripts in your brand's voice, from a topic or from research.", "A ready-to-post draft, saved as a file.", "Write a 40-second Reel script on 3 ways to keep bread fresh"],
+  planner: ["Turns rough notes, meeting notes and voice-note text into clean notes: summary, decisions and action items.", "Tidy notes saved as a Word document.", "Paste your rough notes here…"],
+  inbox: ["Writes a separate, personal outreach email for each lead in your leads sheet.", "Email drafts saved in your folder (nothing is sent).", "Write outreach emails to the new leads offering a free tasting"],
+  data: ["Finds businesses that match your target from public web pages and adds them to a leads spreadsheet.", "An Excel sheet of leads with website, phone, email and area.", "Find 20 cafés in Sharjah that don't have a website"],
+  creative: ["Turns an approved script into a full video brief: what's said and shown in every scene, plus captions.", "A Word video brief, ready for the video editor.", "Make a video brief from this script: …"],
+  editor: ["Makes a finished video from a description, a script, or a folder of your pictures and clips.", "A finished video file in the brand's folder.", "Make a 30-second video about our new cinnamon rolls"],
+  support: ["Drafts friendly, accurate replies and FAQs to customer messages, from your own documents and notes.", "Reply drafts saved as a Word document.", "Reply to this customer asking about delivery times: …"],
+};
+function botAbout(b) {
+  const a = BOT_ABOUT[b.id];
+  if (a) return { about: a[0], out: a[1], ex: a[2] };
+  const role = (b.role || "").replace(/^You are [^,.]+[,.]\s*(the team's [^.]+?\.\s*)?/i, "").split(/(?<=\.)\s/)[0] || b.task || "";
+  return { about: role || "Does the job described in their settings.", out: "Their result, saved in their work folder.", ex: (b.task || "").slice(0, 90) || "Describe the job…" };
+}
 async function runBotSheet(id, preset = "", solo = false) {
-  const b = botById(id);
-  openSheet(`<h2>${esc(b.emoji)} ${esc(b.name)}</h2><div class="sub">${b.tool === "video" ? "Make a video on its own: describe it, or pick a folder of your script, pictures and clips. Then choose a look." : "Each bot passes its work to the next one."}</div>
+  const b = botById(id), A = botAbout(b);
+  openSheet(`<h2>${esc(b.emoji)} ${esc(b.name)}${b.title ? ` <span class="tag">${esc(b.title.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()))}</span>` : ""}</h2>
+    <div class="bot-about"><p>${esc(A.about)}</p><p class="hint"><b>You get:</b> ${esc(A.out)}</p></div>
+    <div class="sub">${b.tool === "video" ? "An individual run: describe the video, or pick a folder of your script, pictures and clips, choose a look and press Start." : `An individual run: ${esc(b.name)} starts as soon as you press Start and hands you the result. To pass work from person to person, run a team instead.`}</div>
     ${b.tool === "video" ? `<div class="field"><label>Folder</label><div class="vf-pick"><span id="vfPath" class="vf-path">No folder chosen</span><button class="pill-btn" id="vfChoose">Choose folder…</button></div>
         <span class="hint">The editor uses what's inside: your script, voice-over, pictures and clips.</span></div>
       <div class="field"><label>How should the editor work?</label><div class="seg"><button data-vmode="look" class="on">🎬 Make a video in a look</button><button data-vmode="open">✍️ Open: do exactly what I write</button></div></div>
       <div class="field" id="vLookF"><label>Look</label><select id="rLook"><option value="">The brand's own look</option>
-        ${(S.video_styles || []).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}
-        ${(S.settings.custom_styles || []).map(c => `<option value="custom:${esc(c.id)}">${esc(c.name)} (your look)</option>`).join("")}</select></div>` : ""}
-    <div class="field"><label id="rInLabel">${b.tool === "research_write" ? "Topic (optional — if empty, the team picks one from the brand's usual brief)" : b.tool === "video" ? "No folder? Just describe the video. With a folder: anything to add, or the script if it has none." : "Extra input (optional)"}</label><textarea id="rIn" placeholder="${b.tool === "research_write" ? "e.g. why every small café needs a website" : b.tool === "video" ? "e.g. keep it under 40 seconds, use the photos in order, end on the logo" : "Anything to add for this run"}">${esc(preset)}</textarea></div>
+        ${Object.entries(STYLE_GROUPS).map(([g, label]) => { const l = (S.video_styles || []).filter(x => (x.cat || "create") === g);
+          return l.length ? `<optgroup label="${esc(label)}">${l.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</optgroup>` : ""; }).join("")}
+        ${(S.settings.custom_styles || []).length ? `<optgroup label="Your own">${S.settings.custom_styles.map(c => `<option value="custom:${esc(c.id)}">${esc(c.name)} (${c.direction ? "your direction" : "your look"})</option>`).join("")}</optgroup>` : ""}</select>
+        <span class="hint">A look's colours, music and other settings are set in the brand's guide (Brands › ✨ Guide › Video look).</span></div>` : ""}
+    <div class="field"><label id="rInLabel">${b.tool === "research_write" ? "Topic (optional — if empty, the team picks one from the brand's usual brief)" : b.tool === "video" ? "No folder? Just describe the video. With a folder: anything to add, or the script if it has none." : `Give ${esc(b.name)} a job`}</label><textarea id="rIn" placeholder="${b.tool === "research_write" ? "e.g. why every small café needs a website" : b.tool === "video" ? "e.g. keep it under 40 seconds, use the photos in order, end on the logo" : "e.g. " + esc(A.ex)}">${esc(preset)}</textarea>${b.tool !== "video" && b.tool !== "research_write" ? `<span class="hint">${esc(b.name)} treats this as the job for this run. Leave it empty and they do their usual job.</span>` : ""}</div>
     ${b.tool === "research_write" ? `<div class="field"><label>Brand</label><select id="rBrand">
       ${S.brands.map(x => `<option value="${esc(x.id)}" ${x.id === b.brand ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
       <span class="hint">The whole team works for this brand: research, script, files and the video, in the brand's own style.</span></div>` : ""}
     ${b.tool === "agent" ? `<div class="field"><label>Brand</label><select id="rHireBrand">
       <option value="">— none —</option>
       ${S.brands.map(x => `<option value="${esc(x.id)}" ${x.id === b.brand ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
-      <span class="hint">${esc(b.name)} works for this brand on this run: its services, audience and voice.</span></div>` : ""}
+      <span class="hint">Which business is this for? ${esc(b.name)} uses its services, audience and voice.</span></div>` : ""}
     ${b.tool === "video" ? `<label class="switch" id="vOwnF"><span>🖼 Use only my pictures and clips in the folder (no internet search)</span><input type="checkbox" id="rOwnPics" checked><span class="k"></span></label>` : ""}
-    ${b.next ? `<label class="switch"><span>Only ${esc(b.name)} (don't hand off)</span><input type="checkbox" id="rSolo" ${solo ? "checked" : ""}><span class="k"></span></label>` : ""}
+    ${b.next ? `<label class="switch"><span>Only ${esc(b.name)} (don't pass it to the next person)</span><input type="checkbox" id="rSolo" ${solo ? "checked" : ""}><span class="k"></span></label>` : ""}
     <div class="sheet-actions"><button class="pill-btn accent" id="rGo">${"Start"}</button></div><div id="rOut"></div>`);
   let vFolder = "", vMode = "look";
   if (b.tool === "video") {
@@ -717,6 +843,7 @@ async function runBotSheet(id, preset = "", solo = false) {
       const about = b.tool === "video" && !vFolder && !/\b(video|reel|short|clip)\b/i.test($("#rIn").value) ? "Make a video about " : "";
       const vid = b.tool === "video" ? (vFolder ? `folder: ${vFolder}\n` : "") + (vMode === "open" ? "style: open\n" : ($("#rLook").value ? `style: ${$("#rLook").value}\n` : "") + ($("#rOwnPics").checked ? "images: own\n" : "")) : "";
       const { job } = await api("/api/bots/run", { id, input: vid + about + $("#rIn").value + ($("#rHireBrand") ? "\nbrand: " + ($("#rHireBrand").value || "none") : ""), solo: b.tool === "video" ? true : !!$("#rSolo")?.checked, brand: $("#rBrand")?.value || "" });
+      watchWork();
       const results = await waitJob(job, steps => { $(".thinking", out).innerHTML = steps.slice(-5).map(s => `<div class="step">${esc(s)}</div>`).join(""); });
       out.innerHTML = results.map((r, i) => `<div class="result"><div class="hd">${esc(r.emoji)} ${esc(r.name)}${r.brand ? ` <span class="tag">${esc(r.brand)}</span>` : ""} <span class="tag">${r.status === "done" ? r.seconds + "s" : "error"}</span></div>
         ${r.notes ? `<div class="note" style="white-space:pre-wrap;margin:0 0 8px">${esc(r.notes)}</div>` : ""}<div class="out ${isSi(r.output) ? "si" : ""}">${esc(r.output)}</div><div class="actions" data-i="${i}"></div></div>`).join("");
@@ -749,6 +876,45 @@ function styleById(id) {
   if (id.startsWith("custom:")) { const c = (S.settings.custom_styles || []).find(x => "custom:" + x.id === id); return c ? { id, name: c.name, custom: c } : null; }
   return (S.video_styles || []).find(x => x.id === id) || null;
 }
+/* the ready-made formats: background, accent, text, preview words */
+const FMT_THUMB = {
+  promo: ["#141018", "#FF5A36", "#fff", "NEW<br><b>AED 29</b>"], sale: ["#0F0F12", "#FF2E63", "#fff", "<b>30%</b><br>OFF"],
+  beforeafter: ["#0E1116", "#2EC4B6", "#fff", "BEFORE ⇆ AFTER"], menu: ["#15120E", "#E9B44C", "#F5EBDD", "<em>Menu</em><br>Toast ··· 32"],
+  property: ["#0B1220", "#3A86FF", "#fff", "3 BED VILLA<br><b>4.5M</b>"], review: ["#FFF8EE", "#FFB703", "#1D1D1F", "★★★★★<br><em>“Loved it”</em>"],
+  event: ["#140B2E", "#8338EC", "#fff", "<b>14</b><br>MARCH"], hiring: ["#08201A", "#06D6A0", "#fff", "WE'RE<br><b>HIRING</b>"],
+  top5: ["#0D0D12", "#F72585", "#fff", "<b>#1</b><br>TOP 5"], howto: ["#F4F6FB", "#4361EE", "#10131A", "STEP <b>1</b><br>of 4"],
+  versus: ["#0D0D12", "#FF006E", "#fff", "THIS <b>VS</b><br>THAT"], myth: ["#101014", "#2EC4B6", "#fff", "✕ MYTH<br><b>✓ FACT</b>"],
+  podcast: ["#130B26", "#7B61FF", "#fff", "▁▃▆█▆▃▁<br>🎙"], roundup: ["#F2F1EE", "#E63946", "#111", "<em>This Week</em><br>3 stories"],
+  appshow: ["#0A0A18", "#5B5BFF", "#fff", "📱<br>Your app"], datastory: ["#061922", "#00B4D8", "#EAF7FB", "<b>7,900</b><br>▂▄▇"],
+  diagram: ["#0D1918", "#2A9D8F", "#EAF5F3", "▢ → ▢ → ▢"], boldtype: ["#0A0A0A", "#FFFFFF", "#fff", "<b>NO</b><br>SHORTCUTS"],
+  particles: ["#02040A", "#7DF9FF", "#fff", "✦ · ✧ · ✦"], liquid: ["#FFF0F6", "#FF7AB6", "#1B1020", "Soft &amp;<br>light"],
+  terminal: ["#090C0A", "#3DDC84", "#D7FFE3", "❯ find leads<br>✓ done"], beat: ["#09090B", "#FFD60A", "#fff", "<b>WORK</b><br>HARD"],
+  parallax: ["#0B0B0C", "#FFB86B", "#fff", "<em>The old<br>town</em>"], newsflash: ["#0A0F1E", "#E10600", "#fff", "<b>BREAKING</b><br>▬▬▬"],
+};
+const STYLE_GROUPS = { auto: "Let the director choose", sell: "For selling", create: "For creators", story: "Stories & characters", motion: "Motion & tech" };
+/* the look's own settings (colours, size, pace, music…), saved with the brand */
+function styleSettingsPanel(b, look) {
+  const st = (S.video_styles || []).find(x => x.id === look);
+  if (!st || !(st.settings || []).length) return "";
+  const cur = Object.assign({}, st.defaults || {}, ((b.style_settings || {})[look]) || {});
+  const NAMES = { s: "Small", m: "Medium", l: "Large", calm: "Calm", normal: "Normal", punchy: "Punchy", off: "No music" };
+  const ctl = s => {
+    const v = cur[s.key];
+    if (s.kind === "colour") return `<input type="color" data-ss="${s.key}" value="${esc(v || "#888888")}"><button class="act" data-ssx="${s.key}" title="Use the look's own colour">↺</button>`;
+    if (s.kind === "range") return `<input type="range" min="0" max="100" data-ss="${s.key}" value="${esc(v ?? 35)}">`;
+    if (s.kind === "toggle") return `<label class="switch mini"><input type="checkbox" data-ss="${s.key}" ${v ? "checked" : ""}><span class="k"></span></label>`;
+    if (s.kind === "text") return `<input data-ss="${s.key}" maxlength="8" value="${esc(v || "")}" placeholder="—">`;
+    return `<select data-ss="${s.key}">${s.kind.map(o => `<option value="${esc(o)}" ${o === v ? "selected" : ""}>${esc(NAMES[o] || o.charAt(0).toUpperCase() + o.slice(1))}</option>`).join("")}</select>`;
+  };
+  return `<div class="st-set"><h4>⚙︎ ${esc(st.name)} settings</h4><div class="st-set-grid">${st.settings.map(s => `<label>${esc(s.label)}</label><div>${ctl(s)}</div>`).join("")}</div>
+    <span class="hint">Colours left as they are use the look's own palette. Saved with this brand.</span></div>`;
+}
+function wireStyleSettings(b, look) {
+  const save = (key, val) => { b.style_settings = b.style_settings || {}; b.style_settings[look] = Object.assign({}, b.style_settings[look] || {}, { [key]: val }); };
+  $$("[data-ss]").forEach(el => el.oninput = el.onchange = () => save(el.dataset.ss, el.type === "checkbox" ? el.checked : el.type === "range" ? +el.value : el.value));
+  $$("[data-ssx]").forEach(el => el.onclick = e => { e.preventDefault(); save(el.dataset.ssx, ""); const st = (S.video_styles || []).find(x => x.id === look);
+    const inp = $(`[data-ss="${el.dataset.ssx}"]`); if (inp) inp.value = ((st && st.defaults) || {})[el.dataset.ssx] || "#888888"; });
+}
 /* a small drawn preview of each video look (CSS, not a render) */
 function styleThumb(id, c) {
   const base = c ? c.base : id, col = c && c.accent ? c.accent : "";
@@ -769,6 +935,8 @@ function styleThumb(id, c) {
     kinetic: `<i class="st-kin">STOP<br><u style="background:${col || "#FFD23F"}">WAITING</u><br>START</i>`,
     chat: `<i class="st-chat"><b class="in">you up?</b><b class="out" style="background:${col || "#0A84FF"}">who is this</b><b class="in">…</b></i>`,
   };
+  const F = FMT_THUMB[base];
+  if (F) return `<span class="st-thumb st-fmt" style="background:${c && c.bg || F[0]};color:${F[2]}"><i>${F[3]}</i><u style="background:${col || F[1]}"></u></span>`;
   const bg = c && c.bg ? `background:${c.bg}` : "";
   return `<span class="st-thumb st-${base}" style="${bg}">${T[base] || T.matte}</span>`;
 }
@@ -787,21 +955,27 @@ function brandGuide(id) {
     if (v("gNarr") !== null) { b.ai_voice = v("gNarr"); ending = v("gEnd"); }
     if ($("#gTeam")) makeTeam = $("#gTeam").checked;
   };
-  const styleCards = () => [...(S.video_styles || []).map(s => ({ id: s.id, name: s.name, about: s.looks, best: s.best, thumb: styleThumb(s.id) })),
-    ...(S.settings.custom_styles || []).map(c => ({ id: "custom:" + c.id, name: c.name, about: c.notes || "Your own look", best: "Built on " + ((S.video_styles || []).find(x => x.id === c.base) || {}).name, thumb: styleThumb(c.base, c), custom: true }))]
-    .map(s => `<button class="st-card ${s.id === (b.video_style || "") ? "on" : ""}" data-st="${esc(s.id)}">${s.thumb}<b>${esc(s.name)}</b><small>${esc(s.about)}</small><em>Best for: ${esc(s.best || "")}</em></button>`).join("")
-    + `<button class="st-card add" id="gNewStyle"><span class="st-thumb st-add">＋</span><b>Create your own</b><small>Start from any look, then pick your colours and font, and describe it in your own words.</small></button>`;
+  const card = s => `<button class="st-card ${s.id === (b.video_style || "") ? "on" : ""}" data-st="${esc(s.id)}">${s.thumb}<b>${esc(s.name)}</b><small>${esc(s.about)}</small><em>Best for: ${esc(s.best || "")}</em></button>`;
+  const styleCards = () => Object.entries(STYLE_GROUPS).map(([g, label]) => {
+      const list = (S.video_styles || []).filter(s => (s.cat || "create") === g);
+      return list.length ? `<h4 class="st-group">${esc(label)}</h4><div class="st-grid">${list.map(s => card({ id: s.id, name: s.name, about: s.looks, best: s.best, thumb: styleThumb(s.id) })).join("")}</div>` : "";
+    }).join("") + `<h4 class="st-group">Your own</h4><div class="st-grid">` + [
+    ...(S.settings.custom_styles || []).map(c => c.direction
+      ? ({ id: "custom:" + c.id, name: c.name, about: c.direction.slice(0, 110) + (c.direction.length > 110 ? "…" : ""), best: "Your own direction", thumb: `<span class="st-thumb st-add">✍️</span>`, custom: true })
+      : ({ id: "custom:" + c.id, name: c.name, about: c.notes || "Your own look", best: "Built on " + ((S.video_styles || []).find(x => x.id === c.base) || {}).name, thumb: styleThumb(c.base, c), custom: true }))]
+    .map(card).join("")
+    + `<button class="st-card add" id="gNewStyle"><span class="st-thumb st-add">＋</span><b>Write your own direction</b><small>Paste a detailed video direction. The video director follows it exactly, with no other rules.</small></button></div>`;
   const body = () => {
     if (step === 0) return `<div class="field"><label>Name of your page or brand</label><input id="gName" value="${esc(b.name)}" placeholder="e.g. Sunny Bakes"></div>
       <div class="field"><label>What you do, in a line or two</label><textarea id="gAbout" rows="3" placeholder="e.g. A small bakery in Dubai making sourdough and cakes to order.">${esc(b.about)}</textarea></div>
       <div class="field"><label>Website or page link (optional)</label><input id="gWeb" value="${esc(b.website || "")}" placeholder="e.g. sunnybakes.com"></div>
       <div class="field"><label>Logo (optional)</label><div class="logo-pick">${b.logo ? `<img src="/api/logo?t=${window.GRIT_TOKEN}&path=${encodeURIComponent(b.logo)}" alt="">` : `<span class="nologo">No logo</span>`}
         <label class="pill-btn">Choose picture…<input type="file" id="gLogo" accept=".png,.jpg,.jpeg,.webp" hidden></label>${b.logo ? `<button class="act" id="gLogoX">Remove</button>` : ""}</div>
-        <span class="hint">Shown at the end of videos in the gold styles.</span></div>`;
+        <span class="hint">Every video ends on a short card with your logo, name and link. The gold looks close on it as a gold emblem.</span></div>`;
     if (step === 1) return `<div class="field"><label>Who it's for</label><textarea id="gAud" rows="3" placeholder="e.g. Busy parents and office workers nearby who want fresh bread without the supermarket.">${esc(b.audience)}</textarea></div>
       <div class="field"><label>How it sounds</label><div class="chips">${TONES.map(t => `<button class="chip ${(b.voice || "").toLowerCase().includes(t.toLowerCase()) ? "on" : ""}" data-tone="${t}">${t}</button>`).join("")}</div>
         <input id="gVoice" value="${esc(b.voice)}" placeholder="Pick a few above, or write your own" style="margin-top:8px"></div>`;
-    if (step === 2) return `<p class="sub" style="margin-top:0">Your videos will use this look. You can change it any time.</p><div class="st-grid">${styleCards()}</div><div id="gStyleForm"></div>`;
+    if (step === 2) return `<p class="sub" style="margin-top:0">Your videos will use this look. You can change it any time.</p><div id="gStSet">${styleSettingsPanel(b, b.video_style)}</div>${styleCards()}<div id="gStyleForm"></div>`;
     if (step === 3) return `<div class="field"><label>AI narrator</label><select id="gNarr"><option value="">Automatic (suits your look)</option>${Object.entries(S.voices || {}).map(([v, n]) => `<option value="${esc(v)}" ${v === b.ai_voice ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
         <span class="hint">Or drop your own voice recording into a video's folder; it's used instead.</span></div>
       <div class="field"><label>The last line of every video</label><input id="gEnd" value="${esc(ending || "")}" placeholder="${esc(b.name ? "Follow " + b.name + " for more." : "Follow for more.")}"><span class="hint">Leave empty for “Follow ${esc(b.name || "us")} for more.”</span></div>`;
@@ -845,31 +1019,29 @@ function brandGuide(id) {
     }
     if (step === 1) $$("[data-tone]").forEach(c => c.onclick = () => { c.classList.toggle("on"); $("#gVoice").value = $$("[data-tone].on").map(x => x.dataset.tone).join(", "); });
     if (step === 2) {
-      $$("[data-st]").forEach(c => c.onclick = () => { b.video_style = c.dataset.st; $$("[data-st]").forEach(x => x.classList.toggle("on", x === c)); });
+      const showSet = () => { $("#gStSet").innerHTML = styleSettingsPanel(b, b.video_style); wireStyleSettings(b, b.video_style); };
+      showSet();
+      $$("[data-st]").forEach(c => c.onclick = () => { b.video_style = c.dataset.st; $$("[data-st]").forEach(x => x.classList.toggle("on", x === c));
+        showSet(); if ($("#gStSet").innerHTML) $("#gStSet").scrollIntoView({ behavior: "smooth", block: "nearest" }); });
       $("#gNewStyle").onclick = () => styleForm(async newId => { b.video_style = newId; await load(); draw(); });
     }
   };
   draw();
 }
 
-function styleForm(done) {
-  const FONTS = [["Inter, system-ui, sans-serif", "Clean (Inter)"], ["'SF Pro Display', Inter, system-ui, sans-serif", "Modern"], ["Georgia, 'Times New Roman', serif", "Classic serif"],
-    ["'JetBrains Mono', Menlo, monospace", "Code"], ["'Arial Black', Impact, sans-serif", "Heavy"], ["'Comic Sans MS', 'Chalkboard SE', cursive", "Playful"]];
-  $("#gStyleForm").innerHTML = `<div class="st-form"><h3>Your own look</h3>
-    <div class="two"><div class="field"><label>Name</label><input id="sfName" placeholder="e.g. Sunny pastel"></div>
-      <div class="field"><label>Start from</label><select id="sfBase">${(S.video_styles || []).filter(s => s.id !== "free").map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")}</select></div></div>
-    <div class="three"><div class="field"><label>Accent</label><input type="color" id="sfAcc" value="#ff6b5a"></div>
-      <div class="field"><label>Background</label><input type="color" id="sfBg" value="#fff7ef"></div>
-      <div class="field"><label>Text</label><input type="color" id="sfInk" value="#2b2118"></div></div>
-    <div class="field"><label>Font</label><select id="sfFont">${FONTS.map(([v, n]) => `<option value="${esc(v)}">${n}</option>`).join("")}</select></div>
-    <div class="field"><label>Describe the look in your words (optional)</label><textarea id="sfNotes" rows="2" placeholder="e.g. soft pastel, rounded shapes, cosy bakery mood, lots of close-ups"></textarea>
-      <span class="hint">Colours and font apply to Clean motion, Bold captions, Playful shapes and Auto. The other looks keep their own colours.</span></div>
-    <div class="sheet-actions"><button class="pill-btn accent" id="sfSave">Save my look</button></div></div>`;
+function styleForm(done) {  // the owner's own look: a written video direction, followed word for word
+  $("#gStyleForm").innerHTML = `<div class="st-form"><h3>Your video direction</h3>
+    <div class="field"><label>Name</label><input id="sfName" placeholder="e.g. Sunny Bakes promo"></div>
+    <div class="field"><label>Paste or write your direction</label><textarea id="sfDir" rows="12" placeholder="Describe the video exactly as you want it, like a brief to a video editor. For example:
+
+Vertical 9:16, 30–40 seconds. Open on a close-up of fresh bread with the hook in huge white bold text. Fast cuts on every sentence, upbeat music, a pop sound on each new word. Background #FFF4E6, accent #E8590C. Show the price big with a bounce. End on the logo with 'Order today'."></textarea>
+      <span class="hint">The video director follows this exactly, with your brand's usual rules switched off for videos in this look. Name a look (e.g. whiteboard, kinetic type, text messages, stick figures) to use it; write colours as #RRGGBB.</span></div>
+    <div class="sheet-actions"><button class="pill-btn accent" id="sfSave">Save my direction</button></div></div>`;
   $("#sfSave").onclick = async () => {
-    const st = { name: $("#sfName").value.trim(), base: $("#sfBase").value, accent: $("#sfAcc").value, bg: $("#sfBg").value, ink: $("#sfInk").value,
-      font: $("#sfFont").value, notes: $("#sfNotes").value.trim() };
-    if (!st.name) return toast("Give your look a name");
-    const r = await api("/api/video/styles/save", { style: st }); toast("Look saved"); done(r.id);
+    const st = { name: $("#sfName").value.trim(), direction: $("#sfDir").value.trim() };
+    if (!st.name) return toast("Give it a name");
+    if (st.direction.length < 20) return toast("Write your video direction (a few sentences at least)");
+    try { const r = await api("/api/video/styles/save", { style: st }); toast("Direction saved"); done(r.id); } catch (e) { toast(e.message); }
   };
   $("#gStyleForm").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -962,14 +1134,18 @@ $("#ruleSayGo").onclick = async () => {
 };
 
 /* ───────── inbox ───────── */
-function renderAccounts() {
+function renderAccounts() {  // each email account is its own folder: its own summary, saved with the date
   const accs = S.settings.email_accounts || [];
   $("#accounts").innerHTML = accs.map(a => `<div class="account"><span class="av">${esc((a.label || a.user)[0].toUpperCase())}</span>
-    <div><b>${esc(a.label)}</b><small>${esc(a.user)}</small></div><button class="act" data-rm="${esc(a.user)}">Remove</button></div>`).join("")
+    <div><b>${esc(a.label || a.user)}</b><small>${esc(a.user)}</small></div>
+    <div class="acc-btns"><button class="act" data-accsum="${esc(a.user)}">Summarise</button><button class="act" data-accdir="${esc(a.user)}" title="Open this account's summaries folder">📁</button><button class="act" data-rm="${esc(a.user)}">Remove</button></div></div>`).join("")
     + `<button class="pill-btn" id="addAcc" style="align-self:flex-start">+ Add email account</button>`;
   $$("[data-rm]").forEach(b => b.onclick = async () => { if (!(await ask({ text: "Remove " + b.dataset.rm + "?", ok: "Remove" }))) return; await api("/api/email/remove", { user: b.dataset.rm }); load(); });
+  $$("[data-accsum]").forEach(b => b.onclick = () => summariseInbox(b.dataset.accsum));
+  $$("[data-accdir]").forEach(b => b.onclick = () => api("/api/email/folder", { user: b.dataset.accdir }).then(r => api("/api/open", { path: r.path })).catch(e => toast(e.message)));
   $("#addAcc").onclick = addAccount;
   $("#summarise").disabled = !accs.length;
+  $("#summarise").textContent = accs.length > 1 ? "Summarise all" : "Summarise";
 }
 function addAccount() {
   openSheet(`<h2>Add email account</h2><div class="sub">Read-only access. The password is stored in your Mac's Keychain, not in a file.</div>
@@ -993,17 +1169,23 @@ function addAccount() {
 function mailList(mails) {
   return mails.map((m, i) => `<div class="mail"><small>${esc(m.date.slice(0, 16))}</small><span class="n">#${i + 1}</span><b>${esc(m.from)}</b><div>${esc(m.subject)}</div><p>${esc(m.snippet)}</p></div>`).join("");
 }
-$("#summarise").onclick = async () => {
+async function summariseInbox(account = "") {
   const out = $("#inboxOut"), btn = $("#summarise");
   btn.disabled = true; out.innerHTML = `<div class="msg bot" style="max-width:100%"><div class="thinking"><div class="step">Connecting</div></div></div>`;
   try {
-    const { job } = await api("/api/email/summary", {});
+    const { job } = await api("/api/email/summary", { account });
     const r = await waitJob(job, steps => { $(".thinking", out).innerHTML = steps.map(s => `<div class="step">${esc(s)}</div>`).join(""); });
-    out.innerHTML = `<div class="msg bot" style="max-width:100%">${md(r.text)}<div class="actions"></div></div><div class="section-head small"><h3>Latest emails</h3></div>${mailList(r.emails)}`;
-    addAct($(".actions", out), "Speak", ICON.speak, () => speak(r.text, true));
+    const parts = r.accounts || [{ label: "Inbox", text: r.text, emails: r.emails }];
+    out.innerHTML = parts.map((p, k) => `<div class="inbox-acc">
+      <div class="section-head small"><h3>📁 ${esc(p.label)}</h3>${p.path ? `<button class="act" data-sumfile="${k}">Show saved summary</button>` : ""}</div>
+      ${p.error && !p.text ? `<div class="msg bot err" style="max-width:100%">⚠️ ${esc(p.error)}</div>` : `<div class="msg bot" style="max-width:100%">${md(p.text)}<div class="actions" data-acts="${k}"></div></div>`}
+      ${(p.emails || []).length ? `<details class="inbox-list"><summary>${p.emails.length} latest emails</summary>${mailList(p.emails)}</details>` : ""}</div>`).join("");
+    parts.forEach((p, k) => { const a = $(`[data-acts="${k}"]`, out); if (a) addAct(a, "Speak", ICON.speak, () => speak(p.text, true)); });
+    $$("[data-sumfile]", out).forEach(b => b.onclick = () => api("/api/open", { path: parts[+b.dataset.sumfile].path, reveal: true }));
   } catch (e) { out.innerHTML = `<div class="msg bot err" style="max-width:100%">⚠️ ${esc(e.message)}</div>`; }
   btn.disabled = false;
-};
+}
+$("#summarise").onclick = () => summariseInbox("");
 
 /* ───────── this computer & AI models (Phase 1: scan + honest model advice + owner-started downloads) ───────── */
 const FIT = { comfortable: "Runs well", tight: "Just fits", split: "Runs, but slowly", no: "Too big", unknown: "Unknown" };
@@ -1152,7 +1334,7 @@ $("#openSettings").onclick = () => {
     <div class="two"><div class="field"><label>Unsplash key (free)</label><input id="sUnsplash" type="password" value="${esc(s.unsplash_key || "")}" placeholder="unsplash.com/developers"></div>
       <div class="field"><label>Pixabay key (free)</label><input id="sPixabay" type="password" value="${esc(s.pixabay_key || "")}" placeholder="pixabay.com/api/docs"></div></div>
     <span class="hint" style="display:block;margin:-6px 0 12px">The video editor finds every picture as a free stock photo. These two keys add the best libraries for modern scenes; without them it uses Openverse and Wikimedia Commons.</span>
-    <div class="field"><label>Polish prompt (Gemini & ChatGPT)</label><textarea id="sPolish" style="min-height:110px">${esc(s.polish_prompt)}</textarea><span class="hint">Keep {brand} and {text} in it.</span></div>
+    <div class="field"><label>Polish prompt (Gemini & ChatGPT)</label><textarea id="sPolish" style="min-height:110px" placeholder="Write how you want drafts polished, e.g. Make it shorter and punchier for Instagram. Leave empty to use the built-in polish.">${esc(s.polish_prompt || "")}</textarea><span class="hint">Optional. Write {brand} where the brand details should go and {text} where the draft goes; otherwise the draft is added at the end.</span></div>
     <div class="field"><label>Saved outputs</label><div class="hint">${esc(S.outputs_dir)}</div></div>
     <div class="sheet-actions"><button class="pill-btn" id="sClear">Clear chat</button><button class="pill-btn accent" id="sSave">Save</button></div>`);
   $("#sGemSave").onclick = async () => {
@@ -1393,7 +1575,8 @@ function render3d(force) {
     [["#officeScene", false], ["#meetScene", true]].forEach(([sel, meeting]) => {
       const host = $(sel); if (!host) return;
       host.innerHTML = `<div class="office3d ${meeting ? "o3d-meet" : ""}"></div>`; host._key = "3d";
-      O.mount($(".office3d", host), meeting ? crew3d(true) : crewList, { meeting, sign: !meeting && d ? `${d.name} | ${office}` : S.settings.office_name || "My AI Office", onClick: id => runBotSheet(id) });
+      const inst = O.mount($(".office3d", host), meeting ? crew3d(true) : crewList, { meeting, sign: !meeting && d ? `${d.name} | ${office}` : S.settings.office_name || "My AI Office", onClick: id => runBotSheet(id) });
+      warm3d(inst, meeting);
     });
     Object.keys(crew).forEach(id => delete crew[id]);
   }
@@ -1401,6 +1584,15 @@ function render3d(force) {
   return true;
 }
 window.addEventListener("office3d-ready", () => { if (S.bots && officeOn()) render3d(true); });
+/* The meeting room is built while it's hidden, so its first frame used to compile every shader at the moment Meeting
+   was pressed (a visible stall). Compile both rooms in idle time instead, and draw the meeting room at a lighter
+   resolution: it's a small view, and it halves the work on Retina screens. */
+function warm3d(inst, meeting) {
+  if (!inst || !inst.renderer) return;
+  try { if (meeting) { inst.renderer.setPixelRatio(Math.min(1.25, window.devicePixelRatio || 1)); inst.resize && inst.resize(); } } catch (e) {}
+  const go = () => { try { inst.renderer.compile(inst.scene, inst.camera); inst.renderer.render(inst.scene, inst.camera); } catch (e) {} };  // one hidden frame uploads its textures too
+  (window.requestIdleCallback || (f => setTimeout(f, 300)))(go, { timeout: 2000 });
+}
 
 function officeOn() { return S.settings.office_3d !== false; }
 function applyOfficePrefs() {

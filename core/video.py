@@ -199,6 +199,49 @@ def ensure_project(step):
         step("First video: downloading the video engine's parts (a few minutes, only once)")
         _run(["npm", "install", "--no-audit", "--no-fund"], timeout=1800, label="npm install")
     ensure_ffmpeg()
+    ensure_engine_files()
+
+
+# Sounds and textures every look uses. A missing one stops the whole render ("AssetDownloadError"), so any that
+# are missing are filled in before rendering: quiet stand-ins for sounds, a plain texture for the grain.
+ENGINE_SOUNDS = ("click", "hit", "keytap", "pop", "riser", "swoosh", "tick", "whoosh", "bass", "blip", "boom", "buzz", "camera_flash",
+                 "cash", "chime", "ding", "glitch", "notify", "pop2", "rise_short", "shutter", "sparkle", "success", "swipe", "tap",
+                 "thud", "tick_tock", "type", "whip", "whoosh_low")
+
+
+def ensure_engine_files():
+    pub = os.path.join(PROJECT, "public")
+    sfx = os.path.join(pub, "sfx")
+    os.makedirs(sfx, exist_ok=True)
+    for name in ENGINE_SOUNDS:
+        f = os.path.join(sfx, name + ".wav")
+        if not os.path.isfile(f) or os.path.getsize(f) < 64:
+            _silent_wav(f, 0.4)
+    lengths = os.path.join(sfx, "lengths.json")
+    if not os.path.isfile(lengths):
+        with open(lengths, "w") as fh:
+            json.dump({n: 0.4 for n in ENGINE_SOUNDS}, fh)
+    grain = os.path.join(pub, "grain.png")
+    if not os.path.isfile(grain) or os.path.getsize(grain) < 64:
+        _plain_png(grain, 64)
+
+
+def _silent_wav(path, seconds, rate=48000):
+    import wave
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+        w.writeframes(b"\x00\x00" * int(rate * seconds))
+
+
+def _plain_png(path, size):
+    import struct, zlib
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+    raw = b"".join(b"\x00" + b"\x80" * size for _ in range(size))  # mid-grey: the overlay blend leaves colours as they are
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 0, 0, 0, 0)) \
+        + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+    with open(path, "wb") as fh:
+        fh.write(png)
 
 
 def ensure_style_library(step):
@@ -1092,6 +1135,9 @@ def plan_local(title, tj, images, step):
 STYLES = ("matte", "captions", "shapes")
 STYLE_NAMES = {k: n for k, n, _, _ in store.VIDEO_STYLES}
 STORY_LOOKS = ("stick", "clay", "board", "kinetic", "chat")  # core/story.py: drawn looks, no pictures needed
+from . import formats  # noqa: E402  ready-made business and creator formats (core/formats.py)
+FORMAT_LOOKS = tuple(formats.FORMATS)
+FIXED_LOOKS = ("grit", "legend", "build", "toon", "saga", "anim") + STORY_LOOKS + FORMAT_LOOKS  # looks with their own scene sets
 STYLE_KINDS = {"matte": KINDS, "captions": ["say", "punch", "image", "cta"],
                "shapes": ["duo", "solo", "together", "versus", "object", "text", "cta"]}
 STYLE_DEFAULT_KIND = {"matte": "big", "captions": "say", "shapes": "solo"}
@@ -1117,7 +1163,16 @@ LOOK_WORDS = [  # words in a request → a look (most specific first)
     ("board", r"white[\s-]?board|doodle"), ("kinetic", r"kinetic|typography|text animation"), ("clay", r"clay(?:mation)?|3d"),
     ("toon", r"comedy|stand[\s-]?up"), ("anim", r"cartoon|animated|animation"), ("saga", r"cinematic"), ("legend", r"documentary"),
     ("captions", r"bold captions?|captions"), ("shapes", r"playful shapes|shapes"), ("matte", r"clean motion"),
-    ("grit", r"dark tech"), ("build", r"tech explainer")]
+    ("grit", r"dark tech"), ("build", r"tech explainer"),
+    ("promo", r"product promo|promo ad|product ad"), ("sale", r"sale|discount|offer"), ("beforeafter", r"before\s*(?:&|and)\s*after"),
+    ("menu", r"menu|price list"), ("property", r"property|real estate|listing tour"), ("review", r"customer review|testimonial"),
+    ("event", r"event|launch announcement"), ("hiring", r"hiring|job post"), ("top5", r"top\s*\d+|countdown|ranking"),
+    ("howto", r"how[\s-]?to|step[\s-]by[\s-]step|tutorial"), ("versus", r"\bvs\b|versus|this vs that|comparison"),
+    ("myth", r"myths?(?: vs| and| or)? facts?|myth"), ("podcast", r"podcast|audiogram"), ("roundup", r"roundup|news recap|weekly news"),
+    ("appshow", r"app showcase|app demo|phone mockup"), ("datastory", r"data story|charts?|graphs?|infographic"),
+    ("diagram", r"diagram|flow ?chart"), ("boldtype", r"bold statement|bold type"), ("particles", r"particles?"),
+    ("liquid", r"liquid|blobs?"), ("terminal", r"terminal|code style|coding"), ("beat", r"beat visuali[sz]er|visuali[sz]er"),
+    ("parallax", r"parallax"), ("newsflash", r"news flash|breaking news")]
 
 
 def look_asked(text):
@@ -1130,6 +1185,47 @@ def look_asked(text):
                                     re.search(r"\b(?:%s)\s*(?:style|look|video|animation)\b" % pat, t)):
             return look
     return None
+
+
+def look_settings(b, look, custom=None):
+    """The owner's settings for this look (Brands › video style › settings), on top of the look's own; a written
+    direction's colours win."""
+    saved = ((b or {}).get("style_settings") or {}).get(look) or {}
+    out = formats.clean_settings(look, saved)
+    if out.get("music") not in (None, "", "off") and not os.path.isfile(os.path.join(PROJECT, "public", "music", "%s.mp3" % out["music"])):
+        out["music"] = "off"  # the bed is missing: no music rather than a failed render
+    if custom and custom.get("direction"):
+        out.update(direction_colours(custom["direction"]))
+        if re.search(r"\bno music\b|\bwithout music\b", custom["direction"], re.I):
+            out["music"] = "off"
+    return out
+
+
+def look_named(text):
+    """Any look named anywhere in a written direction (directions describe the look, not a topic), or None."""
+    t = (text or "").lower()
+    for look, pat in LOOK_WORDS:
+        if look in STYLE_NAMES and re.search(r"\b(?:%s)\b" % pat, t):
+            return look
+    return None
+
+
+HEX = r"#[0-9a-fA-F]{6}\b"
+
+
+def direction_colours(direction):
+    """Colours written in a direction: 'background #101211', 'text #ffffff', 'accent #83A94B' (a lone colour = accent)."""
+    t, out = direction or "", {}
+    for key, pat in (("bg", r"(?:background|bg|backdrop)"), ("ink", r"(?:text|font|words?)\s*colou?r|text"),
+                     ("accent", r"(?:accent|highlight|main colou?r|brand colou?r)")):
+        m = re.search(pat + r"[^#\n]{0,24}(" + HEX + ")", t, re.I)
+        if m:
+            out[key] = m.group(1)
+    if not out:
+        m = re.search(HEX, t)
+        if m:
+            out["accent"] = m.group(0)
+    return out
 
 
 def requested_style(folder, given=None):
@@ -1672,8 +1768,70 @@ def validate(raw, tj, images, style="matte"):
     return accent, out
 
 
-def render(slug, step, seconds=60):
+MEDIA_EXT = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg", ".mp4", ".mov", ".webm", ".wav", ".mp3", ".m4a")
+
+
+def preflight():
+    """Before rendering, make sure every file the video asks for is really there, so one missing picture or
+    sound can't stop the whole video. Missing pictures are left out (that scene uses its drawn look), a missing
+    voice-over becomes silence of the same length. Returns what was fixed."""
+    fixed = []
+    ensure_engine_files()
+    pub = os.path.join(PROJECT, "public")
+    auto = os.path.join(PROJECT, "src", "videos", "auto")
+    ep_path = os.path.join(auto, "episode.json")
+    try:
+        ep = json.load(open(ep_path))
+    except Exception:
+        return fixed
+
+    def walk(o):
+        if isinstance(o, dict):
+            for k in list(o):
+                v = o[k]
+                if isinstance(v, str) and k != "voice" and v.lower().endswith(MEDIA_EXT) and "://" not in v \
+                        and not os.path.isfile(os.path.join(pub, v.lstrip("/"))):
+                    fixed.append(v)
+                    del o[k]
+                else:
+                    walk(v)
+        elif isinstance(o, list):
+            for x in o:
+                walk(x)
+    walk(ep.get("scenes"))
+    voice = ep.get("voice")
+    if voice and not os.path.isfile(os.path.join(pub, "voice", voice)):
+        try:
+            dur = float(json.load(open(os.path.join(auto, "voice.timings.json"))).get("duration") or 30)
+        except Exception:
+            dur = 30.0
+        os.makedirs(os.path.join(pub, "voice"), exist_ok=True)
+        _silent_wav(os.path.join(pub, "voice", voice), dur + 1)
+        fixed.append("voice/" + voice)
+    if fixed:
+        with open(ep_path, "w") as fh:
+            json.dump(ep, fh, indent=1, ensure_ascii=False)
+    return fixed
+
+
+def _render_error(text):
+    """The useful line from a failed render, in plain words (not the stack trace)."""
+    m = re.search(r"downloading \S*?/public/(\S+?):", text)
+    if m:
+        return "the video needed a file that wasn't there (%s)" % m.group(1)
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("Error") or "Error:" in line:
+            return re.sub(r"^\w*Error:\s*", "", line)[:240]
+    return text[-300:].replace("\n", " ")
+
+
+def render(slug, step, seconds=60, _retry=True):
     step("Rendering the video (this takes a few minutes)")
+    missing = preflight()
+    if missing:
+        step("Left out %d missing file%s (%s) and carried on" % (len(missing), "" if len(missing) == 1 else "s",
+                                                               ", ".join(os.path.basename(m) for m in missing[:3])))
     os.makedirs(os.path.join(PROJECT, "out", slug), exist_ok=True)
     raw = os.path.join(PROJECT, "out", slug, "raw.mp4")
     log = open(os.path.join(PROJECT, "out", slug, "render.log"), "w")
@@ -1699,7 +1857,10 @@ def render(slug, step, seconds=60):
                 pass
     log.close()
     if p.returncode != 0 or not os.path.exists(raw):
-        raise RuntimeError("Render failed: " + open(log.name).read()[-400:].replace("\n", " "))
+        text = open(log.name).read()
+        if _retry and "DownloadError" in text:  # a file went missing mid-way: fill the gaps and try once more
+            return render(slug, step, seconds, _retry=False)
+        raise RuntimeError("Render failed: " + _render_error(text) + ". Details are in " + log.name)
     return raw
 
 
@@ -1882,6 +2043,12 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
     LOOK = store.video_style({"video_style": run_look}) if run_look else store.video_style(b)
     from . import rules
     rules.set_scope((b or {}).get("id"), rules.scope()[1] or "editor")  # this video follows its brand's rules
+    direction = store.style_direction(run_look or b or "")
+    asked_text = request or ""  # what was asked for this video (the direction is how, not what)
+    if direction:  # the owner's own written direction: followed exactly, the usual brand rules step aside
+        rules.set_scope(None, "editor")
+        request = (direction + "\n\n" + (request or "")).strip()
+        step("Following your video direction")
     step("Episode: %s%s" % (os.path.basename(folder), (" (%s)" % b["name"]) if b else ""))
     ensure_project(step)
     audio, images, scripts = gather(folder)
@@ -1889,10 +2056,10 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
         voice_only(folder, audio[0], b, step, pictures=not own)
         audio, images, scripts = gather(folder)
     used_studio = False
-    if not scripts and len((request or "").split()) >= 25:  # no script in the folder: the owner's brief is the script
+    if not scripts and len(asked_text.split()) >= 25:  # no script in the folder: the owner's brief is the script
         brief_path = os.path.join(folder, "Script (from your brief).txt")
         with open(brief_path, "w", encoding="utf-8") as fh:
-            fh.write(request.strip() + "\n")
+            fh.write(asked_text.strip() + "\n")
         step("No script in the folder, so I'm using your brief as the script")
         scripts = [brief_path]
     if not scripts:
@@ -1906,7 +2073,8 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
     from . import images as image_maker
     if own:
         step("Using only the pictures in the folder (no internet search): %d" % len(images))
-    elif LOOK not in ("build", "toon", "anim") + STORY_LOOKS and image_maker.prompts_path(folder) and \
+    elif LOOK not in ("build", "toon", "anim") + STORY_LOOKS + tuple(x for x in FORMAT_LOOKS if not formats.wants_pictures(x)) \
+            and image_maker.prompts_path(folder) and \
             any(not image_maker.have(folder, r[0]) for r in sum(image_maker.read_prompts(folder), [])):
         try:  # pictures still missing: find them as free stock photos (real people from Wikimedia Commons)
             look = requested_style(folder, style)
@@ -1935,6 +2103,8 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
     own_look = store.custom_style(run_look or (b or {}).get("video_style"))
     if own_look and own_look.get("notes"):  # the owner's own words about their look
         CTX["notes"] = (CTX["notes"] + " | The owner's look: " + own_look["notes"]).strip(" |")
+    if direction:  # every scene is planned to the owner's direction, word for word
+        CTX["notes"] = "THE OWNER'S VIDEO DIRECTION (follow it exactly; it overrides every other rule): " + direction[:3000]
     slug = slugify(os.path.basename(folder.rstrip("/")).split("-", 3)[-1] if re.match(r"\d{4}-\d{2}-\d{2}-", os.path.basename(folder)) else title)
     stories_path = os.path.join(PROJECT, "scripts", "%s.stories.json" % slug)
     toon_set, toon_lines = None, []
@@ -2001,7 +2171,7 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
         vstyle, vimgs, track = "kinetic", [], []
         accent, scenes = story.plan(tj, story_info or {}, "kinetic", PROJECT, step)
         raw = None
-    if vstyle not in ("grit", "legend", "build", "toon", "saga", "anim") + STORY_LOOKS:
+    if vstyle not in FIXED_LOOKS:
         accent, scenes = validate(raw, tj, vimgs, vstyle)
     llm.unload()  # free Qwen's memory before the render
     chapters = chapter_starts(fmt.get("chapters") or [], tj.get("sentences") or [])
@@ -2013,9 +2183,10 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
     look = reference.look(ref, scene_designer.look_for((b or {}).get("id"), accent))
     custom = store.custom_style(run_look or (b or {}).get("video_style"))
     if custom and not ref:  # the owner's own look: their colours and font on top of the preset
-        look.update({k: custom[k] for k in ("bg", "ink", "accent", "font") if custom.get(k)})
-        if custom.get("accent"):
-            accent = custom["accent"]
+        cols = direction_colours(custom.get("direction")) if custom.get("direction") else custom
+        look.update({k: cols[k] for k in ("bg", "ink", "accent", "font") if cols.get(k)})
+        if cols.get("accent"):
+            accent = cols["accent"]
     gen_images = [{"name": os.path.splitext(os.path.basename(i["src"]))[0].lower(), "src": i["src"]} for i in vimgs]
     json.dump({"slug": slug, "title": title, "voice": "%s.wav" % slug, "accent": accent, "style": vstyle, "scenes": scenes,
                "look": {k: look[k] for k in ("bg", "ink", "sub", "accent", "font")}, "images": gen_images,
@@ -2025,12 +2196,15 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
                         "laugh": os.path.isfile(os.path.join(PROJECT, "public", "toon", "laugh.wav"))} if vstyle == "toon" else None,
                "anim": anim_info if vstyle == "anim" else None,
                "story": {"look": vstyle, "title": title, "people": story_info.get("people") or [], "me": story_info.get("me") or ""}
-               if vstyle in STORY_LOOKS else None},
+               if vstyle in STORY_LOOKS else None,
+               "fmt": {"look": vstyle, "title": title, "g": CTX.get("fmt_g") or {}, "set": look_settings(b, vstyle, custom),
+                       "env": formats.envelope(os.path.join(PROJECT, "public", "voice", "%s.wav" % slug))}
+               if vstyle in FORMAT_LOOKS else None},
               open(os.path.join(auto, "episode.json"), "w"), indent=1, ensure_ascii=False)
     shutil.copy(os.path.join(PROJECT, "out", slug, "voice.timings.json"), os.path.join(auto, "voice.timings.json"))
     designed = []
     try:  # Greenday designs each scene from the style library (drawn scenes stay as the safety net)
-        if vstyle in ("grit", "legend", "build", "toon", "saga", "anim") + STORY_LOOKS:  # these brands' looks are fixed by their own scene sets: nothing to design
+        if vstyle in FIXED_LOOKS:  # these looks are fixed by their own scene sets: nothing to design
             raise RuntimeError("brand look")
         ensure_style_library(step)
         designed, design_notes = scene_designer.design(PROJECT, _env(), slug, title, script_text, scenes, tj, gen_images, look,
@@ -2039,7 +2213,7 @@ def make_episode(folder="", step=None, style=None, brand=None, own=False, reques
             step(line)
     except Exception as e:
         scene_designer.reset(PROJECT, slug)
-        if vstyle not in ("grit", "legend", "build", "toon", "saga", "anim") + STORY_LOOKS:
+        if vstyle not in FIXED_LOOKS:
             step("Scene design skipped (%s); using the drawn scenes" % str(e)[:100])
 
     raw = render(slug, step, tj.get("duration", 60))
@@ -2100,6 +2274,9 @@ def _plan_look(vstyle, free, title, tj, vimgs, step, long, use_gemini, toon_line
         from . import story
         vimgs = []  # drawn: icons, figures and type
         accent, scenes = story.plan(tj, story_info, vstyle, PROJECT, step)
+    elif vstyle in FORMAT_LOOKS:  # ready-made designs: the model only fills in the words
+        vimgs = vimgs if formats.wants_pictures(vstyle) else []
+        accent, scenes, CTX["fmt_g"] = formats.plan(tj, vstyle, PROJECT, step, vimgs, title)
     elif vstyle == "grit":
         from . import grit
         accent, scenes = grit.plan(title, tj, vimgs, PROJECT, _env(), step, 3.2 if long else None)
