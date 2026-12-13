@@ -738,11 +738,28 @@ def brand(brand_id):
     return None
 
 
+_RUN_LOCK = threading.Lock()
+
+
+def next_run_id(brand_label):
+    """The next run number for this brand today: DDMMYYYY-NN (13122026-01, 13122026-02, …)."""
+    day = time.strftime("%d%m%Y")
+    with _RUN_LOCK:
+        taken = load("run_ids", {})
+        key = "%s|%s" % (brand_label or "General", day)
+        n = int(taken.get(key, 0)) + 1
+        taken = {k: v for k, v in taken.items() if k.endswith("|" + day)}  # only today's counters are needed
+        taken[key] = n
+        save("run_ids", taken)
+    return "%s-%02d" % (day, n)
+
+
 def log_run(entry):
-    runs = load("runs", [])
-    entry.setdefault("at", time.strftime("%Y-%m-%d %H:%M"))
-    runs.insert(0, entry)
-    save("runs", runs[:100])
+    with _RUN_LOCK:
+        runs = load("runs", [])
+        entry.setdefault("at", time.strftime("%Y-%m-%d %H:%M"))
+        runs.insert(0, entry)
+        save("runs", runs[:300])  # enough for several brands' worth of runs, grouped in Recent runs
 
 
 def save_output(title, text, folder=None):

@@ -199,6 +199,47 @@ def ensure_project(step):
         step("First video: downloading the video engine's parts (a few minutes, only once)")
         _run(["npm", "install", "--no-audit", "--no-fund"], timeout=1800, label="npm install")
     ensure_ffmpeg()
+    ensure_engine_files()
+
+
+# Sounds and textures every look uses. A missing one stops the whole render ("AssetDownloadError"), so any that
+# are missing are filled in before rendering: quiet stand-ins for sounds, a plain texture for the grain.
+ENGINE_SOUNDS = ("click", "hit", "keytap", "pop", "riser", "swoosh", "tick", "whoosh")
+
+
+def ensure_engine_files():
+    pub = os.path.join(PROJECT, "public")
+    sfx = os.path.join(pub, "sfx")
+    os.makedirs(sfx, exist_ok=True)
+    for name in ENGINE_SOUNDS:
+        f = os.path.join(sfx, name + ".wav")
+        if not os.path.isfile(f) or os.path.getsize(f) < 64:
+            _silent_wav(f, 0.4)
+    lengths = os.path.join(sfx, "lengths.json")
+    if not os.path.isfile(lengths):
+        with open(lengths, "w") as fh:
+            json.dump({n: 0.4 for n in ENGINE_SOUNDS}, fh)
+    grain = os.path.join(pub, "grain.png")
+    if not os.path.isfile(grain) or os.path.getsize(grain) < 64:
+        _plain_png(grain, 64)
+
+
+def _silent_wav(path, seconds, rate=48000):
+    import wave
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+        w.writeframes(b"\x00\x00" * int(rate * seconds))
+
+
+def _plain_png(path, size):
+    import struct, zlib
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+    raw = b"".join(b"\x00" + b"\x80" * size for _ in range(size))  # mid-grey: the overlay blend leaves colours as they are
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 0, 0, 0, 0)) \
+        + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+    with open(path, "wb") as fh:
+        fh.write(png)
 
 
 def ensure_style_library(step):
@@ -1672,8 +1713,70 @@ def validate(raw, tj, images, style="matte"):
     return accent, out
 
 
-def render(slug, step, seconds=60):
+MEDIA_EXT = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg", ".mp4", ".mov", ".webm", ".wav", ".mp3", ".m4a")
+
+
+def preflight():
+    """Before rendering, make sure every file the video asks for is really there, so one missing picture or
+    sound can't stop the whole video. Missing pictures are left out (that scene uses its drawn look), a missing
+    voice-over becomes silence of the same length. Returns what was fixed."""
+    fixed = []
+    ensure_engine_files()
+    pub = os.path.join(PROJECT, "public")
+    auto = os.path.join(PROJECT, "src", "videos", "auto")
+    ep_path = os.path.join(auto, "episode.json")
+    try:
+        ep = json.load(open(ep_path))
+    except Exception:
+        return fixed
+
+    def walk(o):
+        if isinstance(o, dict):
+            for k in list(o):
+                v = o[k]
+                if isinstance(v, str) and k != "voice" and v.lower().endswith(MEDIA_EXT) and "://" not in v \
+                        and not os.path.isfile(os.path.join(pub, v.lstrip("/"))):
+                    fixed.append(v)
+                    del o[k]
+                else:
+                    walk(v)
+        elif isinstance(o, list):
+            for x in o:
+                walk(x)
+    walk(ep.get("scenes"))
+    voice = ep.get("voice")
+    if voice and not os.path.isfile(os.path.join(pub, "voice", voice)):
+        try:
+            dur = float(json.load(open(os.path.join(auto, "voice.timings.json"))).get("duration") or 30)
+        except Exception:
+            dur = 30.0
+        os.makedirs(os.path.join(pub, "voice"), exist_ok=True)
+        _silent_wav(os.path.join(pub, "voice", voice), dur + 1)
+        fixed.append("voice/" + voice)
+    if fixed:
+        with open(ep_path, "w") as fh:
+            json.dump(ep, fh, indent=1, ensure_ascii=False)
+    return fixed
+
+
+def _render_error(text):
+    """The useful line from a failed render, in plain words (not the stack trace)."""
+    m = re.search(r"downloading \S*?/public/(\S+?):", text)
+    if m:
+        return "the video needed a file that wasn't there (%s)" % m.group(1)
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("Error") or "Error:" in line:
+            return re.sub(r"^\w*Error:\s*", "", line)[:240]
+    return text[-300:].replace("\n", " ")
+
+
+def render(slug, step, seconds=60, _retry=True):
     step("Rendering the video (this takes a few minutes)")
+    missing = preflight()
+    if missing:
+        step("Left out %d missing file%s (%s) and carried on" % (len(missing), "" if len(missing) == 1 else "s",
+                                                               ", ".join(os.path.basename(m) for m in missing[:3])))
     os.makedirs(os.path.join(PROJECT, "out", slug), exist_ok=True)
     raw = os.path.join(PROJECT, "out", slug, "raw.mp4")
     log = open(os.path.join(PROJECT, "out", slug, "render.log"), "w")
@@ -1699,7 +1802,10 @@ def render(slug, step, seconds=60):
                 pass
     log.close()
     if p.returncode != 0 or not os.path.exists(raw):
-        raise RuntimeError("Render failed: " + open(log.name).read()[-400:].replace("\n", " "))
+        text = open(log.name).read()
+        if _retry and "DownloadError" in text:  # a file went missing mid-way: fill the gaps and try once more
+            return render(slug, step, seconds, _retry=False)
+        raise RuntimeError("Render failed: " + _render_error(text) + ". Details are in " + log.name)
     return raw
 
 

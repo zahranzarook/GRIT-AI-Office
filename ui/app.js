@@ -433,20 +433,123 @@ function renderBots() {
     toast((r.stopped || []).length ? `Stopped ${botById(b.dataset.stop)?.name || "them"}` : `${botById(b.dataset.stop)?.name || "They"} isn't working on anything`);
   });
   const unfinished = r => /NOT FINISHED|❌|ERROR|used all \d+ steps|stopped early/i.test(r.full || r.preview || "");
-  $("#runs").innerHTML = (S.runs || []).slice(0, 8).map((r, i) => `
-    <div class="run" data-runlog="${i}" style="cursor:pointer" title="Open the full report"><span>${r.status === "error" ? "❌" : unfinished(r) ? "⚠️" : "✅"}</span><div><b>${esc(r.name)}</b>${r.status === "error" ? ` <span class="tag" style="color:#ffb3b5">error</span>` : unfinished(r) ? ` <span class="tag">not finished</span>` : ""}<div class="pv">${esc(r.preview)}</div></div><span class="t">${esc(r.at)}</span></div>`).join("")
-    || `<div class="empty">No runs yet. Tap Run on a bot.</div>`;
-  $$("[data-runlog]").forEach(el => el.onclick = async () => {
-    const r = Object.assign({}, S.runs[+el.dataset.runlog], await api("/api/runlog?i=" + el.dataset.runlog).catch(() => ({})));
-    const text = r.full || r.preview || "";
-    openSheet(`<h2>${r.status === "error" ? "❌" : unfinished(r) ? "⚠️" : "✅"} ${esc(r.name)}</h2>
-      <div class="sub">${esc(r.at)}${r.seconds ? " · " + Math.round(r.seconds / 60 * 10) / 10 + " min" : ""} · ${r.status === "error" ? "Error" : unfinished(r) ? "Not finished" : "Done"}${r.full ? "" : " · (older run: only the preview was saved)"}</div>
-      <div class="${isSi(text) ? "si" : ""}" style="display:block;white-space:pre-wrap;max-height:62vh;overflow:auto;user-select:text;padding:14px 16px;border-radius:14px;background:var(--glass2);border:1px solid var(--line);font-size:13px;line-height:1.55">${esc(text)}</div>
-      <div class="sheet-actions"><button class="pill-btn" id="rlCopy">Copy</button>${r.path ? `<button class="pill-btn accent" id="rlOpen">Show in folder</button>` : ""}</div>`);
-    $("#rlCopy").onclick = () => api("/api/copy", { text }).then(() => toast("Copied"));
-    if (r.path) $("#rlOpen").onclick = () => api("/api/open", { path: r.path, reveal: true });
-  });
+  renderRuns();
 }
+
+/* ───────── recent runs: brand folders → runs numbered by day (13122026-01) → each person's step ───────── */
+const unfinishedRun = r => /NOT FINISHED|❌|ERROR|used all \d+ steps|stopped early/i.test(r.full || r.preview || "");
+const runIcon = r => r.status === "error" ? "❌" : unfinishedRun(r) ? "⚠️" : "✅";
+let RUNS_OPEN = (() => { try { return JSON.parse(localStorage.getItem("grit.runsOpen") || "{}"); } catch (e) { return {}; } })();
+function saveRunsOpen() { try { localStorage.setItem("grit.runsOpen", JSON.stringify(RUNS_OPEN)); } catch (e) {} }
+function niceAt(at) {  // "2026-12-13 18:20" → "13 Dec, 18:20" (today: just the time)
+  const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(at || ""); if (!m) return at || "";
+  const today = new Date().toISOString().slice(0, 10) === `${m[1]}-${m[2]}-${m[3]}`;
+  return today ? m[4] : `${+m[3]} ${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[+m[2] - 1]}, ${m[4]}`;
+}
+function runGroups() {
+  // older runs (before run numbers) each become their own run, filed by the brand in their name
+  const brands = new Map();
+  (S.runs || []).forEach((r, i) => {
+    const brand = r.brand || (r.name || "").split(" · ")[1] || "General";
+    const day = (r.at || "").slice(0, 10).split("-").reverse().join("");
+    const id = r.run || (day + "-" + "·" + i);
+    if (!brands.has(brand)) brands.set(brand, new Map());
+    const runs = brands.get(brand);
+    if (!runs.has(id)) runs.set(id, { id, label: r.run || "Earlier run", title: r.title || r.name, at: r.at, steps: [] });
+    runs.get(id).steps.push(Object.assign({ i }, r));
+  });
+  return [...brands].map(([name, runs]) => ({ name, runs: [...runs.values()].map(x => {
+    x.steps.reverse();  // first step first
+    x.state = x.steps.some(s => s.status === "error") ? "error" : x.steps.some(unfinishedRun) ? "warn" : "done";
+    return x;
+  }) }));
+}
+function renderRuns() {
+  const groups = runGroups();
+  if (!groups.length) { $("#runs").innerHTML = `<div class="empty">No runs yet. Tap Run on a bot or start a team.</div>`; return; }
+  const live = new Map((WORK.jobs || []).filter(j => j.status === "running" && j.run).map(j => [j.run + "|" + j.brand, j]));
+  $("#runs").innerHTML = groups.map((g, gi) => {
+    const open = RUNS_OPEN["b:" + g.name] ?? gi === 0;
+    const last = g.runs[0];
+    return `<div class="rf ${open ? "open" : ""}" data-rf="${esc(g.name)}">
+      <button class="rf-hd" data-rftoggle="${esc(g.name)}"><span class="rf-ic">📁</span><b>${esc(g.name)}</b>
+        <span class="rf-meta">${g.runs.length} run${g.runs.length === 1 ? "" : "s"} · last ${esc(niceAt(last.at))}</span><span class="rf-car">›</span></button>
+      <div class="rf-body">${g.runs.map(run => {
+        const ropen = RUNS_OPEN["r:" + g.name + "|" + run.id], working = live.get(run.label + "|" + g.name);
+        const icon = working ? "⏳" : run.state === "error" ? "❌" : run.state === "warn" ? "⚠️" : "✅";
+        return `<div class="rr ${ropen ? "open" : ""}" data-rr="${esc(g.name + "|" + run.id)}">
+          <button class="rr-hd" data-rrtoggle="${esc(g.name + "|" + run.id)}"><span>${icon}</span><span class="rr-id">${esc(run.label)}</span>
+            <span class="rr-t">${esc(run.title || "")}</span><span class="rr-meta">${run.steps.length} step${run.steps.length === 1 ? "" : "s"} · ${esc(niceAt(run.at))}</span><span class="rf-car">›</span></button>
+          <div class="rr-body">${run.steps.map(st => `<div class="run" data-runlog="${st.i}" title="Open the full report"><span>${runIcon(st)}</span>
+            <div><b>${esc(st.step || st.name)}</b>${st.status === "error" ? ` <span class="tag" style="color:#ffb3b5">error</span>` : unfinishedRun(st) ? ` <span class="tag">not finished</span>` : ""}<div class="pv">${esc(st.preview)}</div></div>
+            <span class="t">${esc((st.at || "").slice(11))}</span></div>`).join("")}</div></div>`;
+      }).join("")}</div></div>`;
+  }).join("");
+  $$("[data-rftoggle]").forEach(b => b.onclick = () => { const k = "b:" + b.dataset.rftoggle; RUNS_OPEN[k] = !b.parentElement.classList.contains("open"); saveRunsOpen(); b.parentElement.classList.toggle("open", RUNS_OPEN[k]); });
+  $$("[data-rrtoggle]").forEach(b => b.onclick = () => { const k = "r:" + b.dataset.rrtoggle; RUNS_OPEN[k] = !b.parentElement.classList.contains("open"); saveRunsOpen(); b.parentElement.classList.toggle("open", RUNS_OPEN[k]); });
+  $$("[data-runlog]").forEach(el => el.onclick = () => openRunLog(+el.dataset.runlog));
+}
+async function openRunLog(i) {
+  const r = Object.assign({}, S.runs[i], await api("/api/runlog?i=" + i).catch(() => ({})));
+  const text = r.full || r.preview || "";
+  openSheet(`<h2>${runIcon(r)} ${esc(r.step || r.name)}</h2>
+    <div class="sub">${r.run ? esc((r.brand || "") + " · " + r.run + " · ") : ""}${esc(r.at)}${r.seconds ? " · " + Math.round(r.seconds / 60 * 10) / 10 + " min" : ""} · ${r.status === "error" ? "Error" : unfinishedRun(r) ? "Not finished" : "Done"}${r.full ? "" : " · (older run: only the preview was saved)"}</div>
+    <div class="${isSi(text) ? "si" : ""}" style="display:block;white-space:pre-wrap;max-height:62vh;overflow:auto;user-select:text;padding:14px 16px;border-radius:14px;background:var(--glass2);border:1px solid var(--line);font-size:13px;line-height:1.55">${esc(text)}</div>
+    <div class="sheet-actions"><button class="pill-btn" id="rlCopy">Copy</button>${r.path ? `<button class="pill-btn accent" id="rlOpen">Show in folder</button>` : ""}</div>`);
+  $("#rlCopy").onclick = () => api("/api/copy", { text }).then(() => toast("Copied"));
+  if (r.path) $("#rlOpen").onclick = () => api("/api/open", { path: r.path, reveal: true });
+}
+function showRun(brand, runId) {  // from the work box: open that run in Recent runs
+  RUNS_OPEN["b:" + brand] = true; RUNS_OPEN["r:" + brand + "|" + runId] = true; saveRunsOpen();
+  const go = () => { renderRuns(); const el = document.querySelector(`[data-rr="${CSS.escape(brand + "|" + runId)}"]`); el && el.scrollIntoView({ behavior: "smooth", block: "center" }); };
+  document.querySelector(".tabs button[data-view=bots]")?.click();
+  load().then(go);
+}
+
+/* ───────── the floating work box: every running team or bot, one click away from any screen ───────── */
+const WORK = { jobs: [], open: false, hidden: new Set(), timer: null };
+try { WORK.open = localStorage.getItem("grit.workOpen") === "1"; } catch (e) {}
+async function pollWork() {
+  clearTimeout(WORK.timer);
+  let jobs = [];
+  try { jobs = (await api("/api/jobs")).jobs || []; } catch (e) { jobs = WORK.jobs; }
+  const wasRunning = new Set(WORK.jobs.filter(j => j.status === "running").map(j => j.id));
+  const finished = jobs.filter(j => j.status !== "running" && wasRunning.has(j.id));
+  if (finished.length) load();  // a run just finished: refresh Recent runs
+  if (jobs.some(j => j.status === "running" && !WORK.jobs.some(x => x.id === j.id))) WORK.open = true;  // new work: show it
+  WORK.jobs = jobs;
+  drawWork();
+  WORK.timer = setTimeout(pollWork, jobs.some(j => j.status === "running") ? 1500 : 6000);
+}
+function drawWork() {
+  let box = $("#workDock");
+  const jobs = WORK.jobs.filter(j => !WORK.hidden.has(j.id));
+  if (!jobs.length) { box && box.remove(); return; }
+  if (!box) { box = document.createElement("div"); box.id = "workDock"; document.body.appendChild(box); }
+  const running = jobs.filter(j => j.status === "running");
+  const head = running.length ? `${running.length} working · ${esc(running[0].title || "Your team")}` : `${jobs.length} finished`;
+  box.className = "wd " + (WORK.open ? "open" : "") + (running.length ? " busy" : "");
+  box.innerHTML = `<button class="wd-pill" id="wdToggle" title="${WORK.open ? "Minimise" : "Show what your team is doing"}"><span class="wd-dot"></span><span class="wd-head">${head}</span><span class="wd-car">${WORK.open ? "–" : "+"}</span></button>
+    ${WORK.open ? `<div class="wd-list">${jobs.map(j => {
+      const bad = j.status === "error" || j.outcome === "error";
+      const st = j.status === "running" ? "⏳" : j.status === "stopped" ? "⏹" : bad ? "⚠️" : "✅";
+      const mins = Math.max(1, Math.round(((j.ended || Date.now() / 1000) - j.started) / 60));
+      const last = j.status === "running" ? null : j.status === "stopped" ? "Stopped" : j.status === "error" ? "Couldn't finish: " + j.error
+        : bad ? `Finished with a problem after ${mins} min. Open it to see what happened.` : `Finished in ${mins} min`;
+      return `<div class="wd-job"><div class="wd-jh"><span>${st}</span><b>${esc(j.title || (j.kind === "team" ? "Team" : "Bot"))}</b>
+        ${j.status === "running" ? `<button class="act" data-wdstop="${j.id}" title="Stop">■</button>` : `<button class="act" data-wdhide="${j.id}" title="Clear">✕</button>`}</div>
+        ${j.run ? `<div class="wd-run">📁 ${esc(j.brand)} › ${esc(j.run)}</div>` : ""}
+        <div class="wd-steps">${(last ? j.steps.slice(-2) : j.steps.slice(-4)).map((s, k, a) => `<div class="wd-step ${!last && k === a.length - 1 ? "now" : ""}">${esc(s)}</div>`).join("") || (last ? "" : `<div class="wd-step now">Starting…</div>`)}
+          ${last ? `<div class="wd-step now">${esc(last)}</div>` : ""}</div>
+        ${j.run && j.status !== "running" ? `<button class="pill-btn" data-wdshow="${esc(j.brand + "|" + j.run)}">Open in Recent runs</button>` : ""}</div>`;
+    }).join("")}</div>` : ""}`;
+  $("#wdToggle").onclick = () => { WORK.open = !WORK.open; try { localStorage.setItem("grit.workOpen", WORK.open ? "1" : "0"); } catch (e) {} drawWork(); };
+  $$("[data-wdstop]", box).forEach(b => b.onclick = () => api("/api/job/stop", { id: b.dataset.wdstop }).then(() => toast("Stopping…")).catch(e => toast(e.message)));
+  $$("[data-wdhide]", box).forEach(b => b.onclick = () => { WORK.hidden.add(b.dataset.wdhide); drawWork(); });
+  $$("[data-wdshow]", box).forEach(b => b.onclick = () => { const [br, id] = b.dataset.wdshow.split("|"); showRun(br, id); });
+}
+function watchWork() { WORK.open = true; pollWork(); }  // a run just started from a sheet
+pollWork();
 $("#newBot").onclick = () => newHire();
 
 /* ───────── departments: each its own office; teams pass work along in order ───────── */
@@ -573,6 +676,7 @@ async function runTeamSheet(did, tid) {
     const out = $("#rtOut"); out.innerHTML = `<div class="thinking" style="margin-top:12px"><div class="step">Starting</div></div>`;
     try {
       const { job } = await api("/api/departments/run", { department: did, team: tid, input: $("#rtIn").value });
+      watchWork();
       const results = await waitJob(job, st => { $(".thinking", out).innerHTML = st.slice(-5).map(s => `<div class="step">${esc(s)}</div>`).join(""); });
       out.innerHTML = results.map((r, i) => `<div class="result"><div class="hd">${esc(r.emoji)} ${esc(r.name)} <span class="tag">${r.status === "done" ? r.seconds + "s" : "error"}</span></div>
         ${r.notes ? `<div class="note" style="white-space:pre-wrap;margin:0 0 8px">${esc(r.notes)}</div>` : ""}<div class="out ${isSi(r.output) ? "si" : ""}">${esc(r.output)}</div><div class="actions" data-i="${i}"></div></div>`).join("");
@@ -717,6 +821,7 @@ async function runBotSheet(id, preset = "", solo = false) {
       const about = b.tool === "video" && !vFolder && !/\b(video|reel|short|clip)\b/i.test($("#rIn").value) ? "Make a video about " : "";
       const vid = b.tool === "video" ? (vFolder ? `folder: ${vFolder}\n` : "") + (vMode === "open" ? "style: open\n" : ($("#rLook").value ? `style: ${$("#rLook").value}\n` : "") + ($("#rOwnPics").checked ? "images: own\n" : "")) : "";
       const { job } = await api("/api/bots/run", { id, input: vid + about + $("#rIn").value + ($("#rHireBrand") ? "\nbrand: " + ($("#rHireBrand").value || "none") : ""), solo: b.tool === "video" ? true : !!$("#rSolo")?.checked, brand: $("#rBrand")?.value || "" });
+      watchWork();
       const results = await waitJob(job, steps => { $(".thinking", out).innerHTML = steps.slice(-5).map(s => `<div class="step">${esc(s)}</div>`).join(""); });
       out.innerHTML = results.map((r, i) => `<div class="result"><div class="hd">${esc(r.emoji)} ${esc(r.name)}${r.brand ? ` <span class="tag">${esc(r.brand)}</span>` : ""} <span class="tag">${r.status === "done" ? r.seconds + "s" : "error"}</span></div>
         ${r.notes ? `<div class="note" style="white-space:pre-wrap;margin:0 0 8px">${esc(r.notes)}</div>` : ""}<div class="out ${isSi(r.output) ? "si" : ""}">${esc(r.output)}</div><div class="actions" data-i="${i}"></div></div>`).join("");

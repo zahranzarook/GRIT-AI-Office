@@ -50,7 +50,7 @@ def public_state():
         "meeting": agent.MEETING[-30:],
         "office": agent.office_status(),
         "runs": [dict({k: v for k, v in r.items() if k != "full"}, has_full=bool(r.get("full")))
-                 for r in store.load("runs", [])[:30]],  # the full reports load on click (/api/runlog)
+                 for r in store.load("runs", [])[:200]],  # the full reports load on click (/api/runlog)
         "health": dict(llm.health(), ddgs=has_module("ddgs"), mac=tools.IS_MAC,
                        gemini=bool(gemini.get_key()), groq=groq.has_key(), word=has_module("docx"),
                        edge=has_module("edge_tts")),
@@ -158,6 +158,8 @@ class Handler(BaseHTTPRequestHandler):
             runs = store.load("runs", [])
             i = int((query.get("i", ["0"])[0] or 0))
             self.send_json(runs[i] if 0 <= i < len(runs) else {})
+        elif path == "/api/jobs":  # the floating work box: running and recently finished work
+            self.send_json({"jobs": agent.live_jobs()})
         elif path.startswith("/api/job/"):
             job = agent.JOBS.get(path.split("/")[-1])
             self.send_json(job or {"status": "missing"})

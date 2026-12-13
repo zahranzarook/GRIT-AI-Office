@@ -2,5 +2,3 @@ node_modules
 out/*/raw.mp4
 out/*/mix_*.wav
 public/voice
-public/sfx
-public/grain.png

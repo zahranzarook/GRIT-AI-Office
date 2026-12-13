@@ -78,7 +78,8 @@ def stop_work(bot=None):
 def start_job(kind, fn, *args):
     jid = store.new_id("job")
     job = {"id": jid, "kind": kind, "status": "running", "steps": [], "result": None, "error": None,
-           "started": time.time(), "who": args[0] if kind in ("bot", "schedule") and args and isinstance(args[0], str) else None}
+           "started": time.time(), "who": args[0] if kind in ("bot", "schedule") and args and isinstance(args[0], str) else None,
+           "title": "", "brand": "", "run": ""}  # title/brand/run: shown in the floating work box
     with _jobs_lock:
         JOBS[jid] = job
         for old in [k for k, v in JOBS.items() if time.time() - v["started"] > 3600]:
@@ -109,8 +110,48 @@ def start_job(kind, fn, *args):
             job["error"] = str(e)
             job["status"] = "error"
 
-    threading.Thread(target=runner, daemon=True).start()
+    def runner_done():
+        runner()
+        job["ended"] = time.time()
+
+    threading.Thread(target=runner_done, daemon=True).start()
     return jid
+
+
+def live_jobs():
+    """Team and bot work for the floating work box: what's running, plus what finished in the last 30 minutes."""
+    now, out = time.time(), []
+    for j in list(JOBS.values()):
+        if j["kind"] not in ("bot", "team", "schedule", "email") or (j.get("ended") and now - j["ended"] > 1800):
+            continue
+        out.append({"id": j["id"], "kind": j["kind"], "title": j.get("title") or "", "brand": j.get("brand") or "",
+                    "run": j.get("run") or "", "status": j["status"], "steps": j["steps"][-6:], "count": len(j["steps"]),
+                    "error": (j.get("error") or "")[:300], "started": j["started"], "ended": j.get("ended"),
+                    "outcome": _outcome(j.get("result"))})
+    return sorted(out, key=lambda x: -x["started"])
+
+
+_UNFINISHED = re.compile(r"NOT FINISHED|❌|ERROR|used all \d+ steps|stopped early", re.I)
+
+
+def _outcome(result):
+    """'error' when anyone in the run failed or stopped early (the same test Recent runs uses), else ''."""
+    if not isinstance(result, list):
+        return ""
+    for r in result:
+        if isinstance(r, dict) and (r.get("status") == "error"
+                                    or _UNFINISHED.search("%s\n%s" % (r.get("notes") or "", r.get("output") or ""))):
+            return "error"
+    return ""
+
+
+def _begin_run(brand_label, title):
+    """Number this run for its brand (DDMMYYYY-NN) and tell the floating work box what it is."""
+    run = {"id": store.next_run_id(brand_label), "brand": brand_label or "General", "title": title}
+    job = getattr(_cur, "job", None)
+    if job is not None and not job.get("run"):
+        job.update(run=run["id"], brand=run["brand"], title=job.get("title") or title)
+    return run
 
 
 # ───────────────────────── live bot status (for the office view) ─────────────────────────
@@ -944,6 +985,9 @@ def run_team(step, bot_id, given_input="", solo=False, ctx=None, resume=False, f
     CHAIN.n, CHAIN.avoid = (ctx or {}).get("n", 1), (ctx or {}).get("avoid", [])
     CHAIN.team = dict(team, step=0, prev="") if team else None
     flow = [b for b in (flow or []) if b in bots]
+    first_brand = store.brand((ctx or {}).get("brand") or (bots.get(bot_id) or {}).get("brand") or "")
+    run = (team or {}).get("run") or _begin_run(first_brand["name"] if first_brand else "",
+                                                 (bots.get(bot_id) or {}).get("name", "Run") + (" · " + first_brand["name"] if first_brand else ""))
     if ctx and "fmt" in ctx:  # given (or None for the daily scheduled reels, whose briefs mention seconds but aren't requests)
         CHAIN.fmt = ctx["fmt"] if isinstance(ctx["fmt"], dict) else None
     else:
@@ -1040,7 +1084,8 @@ def run_team(step, bot_id, given_input="", solo=False, ctx=None, resume=False, f
                 ((notes + "\n\n") if notes else "") + (data or ""))
         store.log_run({"bot": bot["id"], "name": bot["name"] + ((" · " + brand_obj["name"]) if brand_obj and ctx else ""),
                        "status": status, "preview": full[:240], "full": full[:30000], "path": path or "",
-                       "seconds": int(time.time() - started)})
+                       "seconds": int(time.time() - started),
+                       "brand": run["brand"], "run": run["id"], "title": run["title"], "step": bot["name"]})
         if bot.get("tool") in ("write", "research_write", "manage") and status == "done" and data:
             STATE["last_draft"], STATE["last_brand"] = data, bot.get("brand", "")
         if status == "error" or solo:
@@ -1079,9 +1124,12 @@ def run_department(step, dept_id, team_id, request=""):
     folder = os.path.join(store.STUDIO_DIR, tools_safe(d["name"]), tools_safe(t["name"]), time.strftime("%Y-%m-%d %H%M"))
     os.makedirs(folder, exist_ok=True)
     team = {"name": "%s · %s" % (d["name"], t["name"]), "instructions": brief, "folder": folder}
+    rb = store.brand(t.get("brand") or d.get("brand") or "")
+    team["run"] = _begin_run(rb["name"] if rb else "", "%s · %s" % (d["name"], t["name"]))
     step("%s %s · %s" % (d.get("emoji", "🏢"), d["name"], t["name"]))
     store.log_run({"bot": flow[0], "name": "%s · %s started" % (d["name"], t["name"]), "status": "done",
-                   "preview": brief[:240], "full": brief, "path": folder, "seconds": 0})
+                   "preview": brief[:240], "full": brief, "path": folder, "seconds": 0,
+                   "brand": team["run"]["brand"], "run": team["run"]["id"], "title": team["run"]["title"], "step": "Started"})
     if t.get("output") == "video":  # a team can make videos for its own page/channel (one team per YouTube or Facebook page)
         brand = t.get("brand") or d.get("brand") or "my-business"
         if not store.brand(brand):
