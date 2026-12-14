@@ -569,6 +569,13 @@ def run_bot(bot, given_input, step):
         if team and team.get("step", 0) > 0:  # work passed on by a teammate, not a new request from the owner
             bot = dict(bot, _handoff=team.get("prev", "your teammate"))
         return hire.run(bot, given_input, sub)
+    if tool == "spy":  # Zane: today's round of competitor websites and YouTube channels
+        from . import spy
+        if not spy.competitors():
+            return {"output": "No competitors added yet. Open Zane's dashboard and add their website or YouTube channel.", "notes": ""}
+        events = spy.run_all(sub)
+        head = ("%d new thing%s spotted today." % (len(events), "" if len(events) == 1 else "s")) if events else "Nothing new today."
+        return {"output": head + "\n\n" + spy.report_text(), "notes": ""}
     if tool == "research":
         topic = task if not given_input else (task + ": " + given_input[:300] if task else given_input[:300])
         if len(topic) > 120:  # a team's plain-English brief: search for its subject, not the whole paragraph

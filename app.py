@@ -413,6 +413,47 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": True})
             threading.Timer(0.5, lambda: os._exit(0)).start()
             return
+        if path.startswith("/api/spy/"):  # Zane, the competitor spy: his dashboard
+            from core import spy
+            if path == "/api/spy/state":
+                return self.send_json({"competitors": spy.summary(), "running": dict(spy.RUNNING), "has_key": bool(spy.youtube_key())})
+            if path == "/api/spy/view":
+                c = next((x for x in spy.competitors() if x["id"] == data.get("id")), None)
+                return self.send_json(spy.view(c) if c else {"error": "Not found"})
+            if path == "/api/spy/save":
+                c = spy.clean(data.get("competitor") or {})
+                if not (c["website"] or c["youtube"]):
+                    return self.send_json({"error": "Add their website or YouTube channel."}, 400)
+                items = [x for x in spy.competitors() if x["id"] != c["id"]] + [c]
+                spy.save_competitors(items)
+                if not spy.history(c["id"]).get("snapshots"):
+                    spy.start(only=c["id"])  # first look right away
+                return self.send_json({"ok": True, "id": c["id"]})
+            if path == "/api/spy/delete":
+                cid = spy._safe_id(data.get("id") or "")
+                spy.save_competitors([x for x in spy.competitors() if x["id"] != cid])
+                try:
+                    os.remove(os.path.join(spy.folder(), cid + ".json"))
+                except OSError:
+                    pass
+                return self.send_json({"ok": True})
+            if path == "/api/spy/check":
+                return self.send_json({"started": spy.start(only=data.get("id") or None)})
+            if path == "/api/spy/posts":
+                return self.send_json({"posts": spy.add_posts(spy._safe_id(data.get("id") or ""), data.get("text") or "")})
+            if path == "/api/spy/export":
+                try:
+                    return self.send_json(spy.export(data.get("ids") or None, data.get("brand") or ""))
+                except Exception as e:
+                    return self.send_json({"error": "Couldn't export: %s" % e}, 500)
+            if path == "/api/spy/key":  # a free YouTube Data API key, kept in the password store
+                from core import tools
+                key = (data.get("key") or "").strip()
+                if key:
+                    tools.keychain_set(spy.KEY_USER, key, spy.KEY_SERVICE)
+                else:
+                    tools.keychain_delete(spy.KEY_USER, spy.KEY_SERVICE)
+                return self.send_json({"ok": True})
         if path in ("/api/factory/plan", "/api/factory/reset"):  # Settings › Factory reset
             from core import factory
             if path == "/api/factory/plan":
@@ -663,7 +704,9 @@ def main():
     from core import license
     license.start_background()  # renews this computer's product key activation now and then
     maintain.log("Office started · version %s · %s mode" % (maintain.version(), "custom" if maintain.running_custom() else "standard"))
-    threading.Thread(target=maintain.keep_checking, daemon=True).start()  # reads one small file every few hours: is there a newer version?
+    threading.Thread(target=maintain.keep_checking, daemon=True).start()
+    from core import spy
+    threading.Thread(target=spy.keep_watching, daemon=True).start()  # Zane's daily round of competitors  # reads one small file every few hours: is there a newer version?
     WINDOW["url"] = url
     wake.focus_window = focus_window
     if store.settings().get("wake_word"): wake.start()   # "Hey GRIT": prepares the offline voice model; the window does the listening

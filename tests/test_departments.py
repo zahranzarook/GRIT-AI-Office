@@ -134,9 +134,10 @@ class ReadyHiresTest(unittest.TestCase):
     def test_ready_hires_are_not_in_a_new_office(self):
         from core import store
         starters = {b["id"] for b in store.DEFAULT_BOTS}
-        self.assertEqual(len(starters), 7)
+        self.assertEqual(len(starters), 8)
         for h in store.READY_HIRES:
-            self.assertNotIn(h["id"], starters)
+            if h["id"] != "spy":  # Zane starts in new offices and is on the shelf for offices made before him
+                self.assertNotIn(h["id"], starters)
             self.assertTrue(h["name"] and h["role"] and h["task"])
         members = {m for d in store.DEFAULT_DEPARTMENTS for m in d["members"]}
         steps = {s for d in store.DEFAULT_DEPARTMENTS for t in d["teams"] for s in t["steps"]}

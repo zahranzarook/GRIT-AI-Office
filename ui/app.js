@@ -19,6 +19,7 @@ const JOBS = {
   email: { label: "Email summary", hint: "Reads your inbox (read-only)", icon: "📬" },
   video: { label: "Make video", hint: "Episode folder → finished MP4 (Matte, Bold captions, Playful shapes or Free)", icon: "🎬" },
   chat: { label: "Think", hint: "Any custom job using your local AI model", icon: "🧠" },
+  spy: { label: "Competitor spy", hint: "Watches competitors' websites and YouTube every day; opens a dashboard", icon: "🔍" },
 };
 const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
@@ -131,7 +132,7 @@ $$(".tabs button").forEach(b => b.onclick = () => {
   if (b.dataset.view !== "talk") load();
   if (b.dataset.view === "rules") loadRules();
 });
-function openSheet(html) { $("#sheetBody").innerHTML = html; $("#sheet").classList.add("on"); $("#scrim").classList.add("on"); $("#sheet").scrollTop = 0; }
+function openSheet(html) { $("#sheet").classList.remove("spy-wide"); $("#sheetBody").innerHTML = html; $("#sheet").classList.add("on"); $("#scrim").classList.add("on"); $("#sheet").scrollTop = 0; }
 function closeSheet() { $("#sheet").classList.remove("on"); $("#scrim").classList.remove("on"); }
 $("#scrim").onclick = closeSheet;
 document.addEventListener("keydown", e => {
@@ -796,7 +797,7 @@ const BOT_ABOUT = {
   editor: ["Makes a finished video from a description, a script, or a folder of your pictures and clips.", "A finished video file in the brand's folder.", "Make a 30-second video about our new cinnamon rolls"],
   support: ["Drafts friendly, accurate replies and FAQs to customer messages, from your own documents and notes.", "Reply drafts saved as a Word document.", "Reply to this customer asking about delivery times: …"],
   quotes: ["Turns a client's request into a clear quote or proposal with what's included, prices, timing and terms. Leaves a gap where a price isn't known.", "A quote or proposal saved as a Word document, for you to check before sending.", "Quote for a café that wants a 5-page website with online menu, by March"],
-  competitors: ["Visits the competitor websites you list and sums up their services, prices and offers, and what changed since last time.", "A one-page summary saved as a Word document.", "Check bakeryone.ae and sweetcrumbs.com"],
+  spy: ["Watches your competitors' websites and YouTube channels every day: new offers, prices, pages, keywords, videos and hashtags, with ideas for you.", "A live dashboard for each competitor, with Word and Excel exports.", "Add a competitor's website and YouTube channel"],
 };
 function botAbout(b) {
   const a = BOT_ABOUT[b.id];
@@ -805,6 +806,7 @@ function botAbout(b) {
   return { about: role || "Does the job described in their settings.", out: "Their result, saved in their work folder.", ex: (b.task || "").slice(0, 90) || "Describe the job…" };
 }
 async function runBotSheet(id, preset = "", solo = false) {
+  if ((botById(id) || {}).tool === "spy" && !preset && window.Spy) return Spy.open();  // Zane opens his dashboard
   const b = botById(id), A = botAbout(b);
   openSheet(`<h2>${esc(b.emoji)} ${esc(b.name)}${b.title ? ` <span class="tag">${esc(b.title.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()))}</span>` : ""}</h2>
     <div class="bot-about"><p>${esc(A.about)}</p><p class="hint"><b>You get:</b> ${esc(A.out)}</p></div>
@@ -1503,6 +1505,7 @@ const AVATARS = {
   "m-boss":    { name: "The boss",   skin: "#c49a78", hair: "#1f1915", style: "slick",  extra: "stubble", wear: "suit",     pants: "#222227" },
   "m-curly":   { name: "Creator",    skin: "#a97c5b", hair: "#151210", style: "curly",  extra: "",        wear: "hoodie",   pants: "#3a4a63" },
   "m-beard":   { name: "Senior",     skin: "#d4ad8b", hair: "#3b2c22", style: "bald",   extra: "beard",   wear: "cardigan", pants: "#7d6f57" },
+  "m-spy":     { name: "Detective",  skin: "#c9a07c", hair: "#2a1f17", style: "detective", extra: "magnifier", wear: "trench", pants: "#3a3129" },
   "m-beanie":  { name: "Editor",     skin: "#8f6548", hair: "#2b2b30", style: "beanie", extra: "phones",  wear: "tee",      pants: "#2a2a2e" },
   "m-glasses": { name: "Analyst",    skin: "#b98d6c", hair: "#4a3426", style: "neat",   extra: "glasses", wear: "shirt",    pants: "#33363d" },
   "f-long":    { name: "Long hair",  skin: "#d9b090", hair: "#2a1d16", style: "long",   extra: "lips",    wear: "blouse",   pants: "#2b2a33" },

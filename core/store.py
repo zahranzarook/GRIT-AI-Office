@@ -243,7 +243,7 @@ DEFAULT_DEPARTMENTS = [
      ]},
     {"id": "marketing", "name": "Marketing", "emoji": "📣", "color": "#5d8573", "brand": "my-business",
      "instructions": "We find businesses that could use what we sell and reach out with short, personal, honest emails.",
-     "members": ["data", "inbox"],
+     "members": ["data", "inbox", "spy"],
      "teams": [
          {"id": "lead-outreach", "name": "Leads to emails", "output": "files", "schedule": dict(WEEKDAYS_9),
           "steps": ["data", "inbox"],
@@ -455,6 +455,32 @@ DEFAULT_BOTS = [
             ]
         }
     },
+    {
+        "id": "spy",
+        "name": "Zane",
+        "title": "COMPETITOR SPY",
+        "emoji": "🔍",
+        "color": "#7b5c3c",
+        "tool": "spy",
+        "avatar": "m-spy",
+        "brand": "",
+        "role": "You are Zane, the team's competitor spy. Every day you read each competitor's website and YouTube channel and report what changed: new pages, offers, prices, keywords, videos and hashtags. You never log in anywhere and only report what is public.",
+        "task": "Check every competitor and report what changed.",
+        "next": "",
+        "schedule": {
+            "enabled": False,
+            "time": "09:00",
+            "days": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
+            ]
+        }
+    }
 ]
 
 # Ready-made hires: not in a new office, the owner adds one from New hire with a click
@@ -556,32 +582,30 @@ READY_HIRES = [
         "max_steps": 25
     },
     {
-        "id": "competitors",
-        "name": "Ravi",
-        "title": "COMPETITOR WATCH",
-        "emoji": "🔭",
-        "color": "#8a7a4f",
-        "tool": "agent",
-        "avatar": "m-beard",
+        "id": "spy",
+        "name": "Zane",
+        "title": "COMPETITOR SPY",
+        "emoji": "🔍",
+        "color": "#7b5c3c",
+        "tool": "spy",
+        "avatar": "m-spy",
         "brand": "",
-        "role": "You are Ravi, the team's competitor watcher. You visit the competitor websites the owner lists, note their services, prices, offers and anything new since the last check (your notes file remembers), and write a one-page summary with what changed and one or two ideas the owner could act on. Only report what the pages actually say.",
-        "task": "Check the competitor websites you're given and write a one-page summary of what's new, saved as a Word document.",
+        "role": "You are Zane, the team's competitor spy. Every day you read each competitor's website and YouTube channel and report what changed: new pages, offers, prices, keywords, videos and hashtags. You never log in anywhere and only report what is public.",
+        "task": "Check every competitor and report what changed.",
         "next": "",
         "schedule": {
             "enabled": False,
             "time": "09:00",
             "days": [
-                0
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
             ]
-        },
-        "outputs": {
-            "excel": False,
-            "word": True,
-            "numbers": False,
-            "pages": False
-        },
-        "description": "Check the competitor websites you're given and write a one-page summary of what's new, saved as a Word document.",
-        "max_steps": 30
+        }
     }
 ]
 
