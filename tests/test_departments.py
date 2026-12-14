@@ -85,6 +85,9 @@ class DepartmentTests(unittest.TestCase):
         old_chat, old_fetch = llm.chat, tools.fetch_text
         llm.chat = lambda *a, **k: {"subject": "Hi", "subject_b": "Hello", "body": "Body", "follow1": "F1", "follow2": "F2", "hook": ""}
         tools.fetch_text = lambda *a, **k: ""
+        d = outreach.load()
+        d["settings"]["offer"] = "Gym websites"  # Mateo writes only once he knows what we offer
+        outreach.save(d)
         step = lambda s: None
         step.job = {"steps": [], "partial": []}
         try:

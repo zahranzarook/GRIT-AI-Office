@@ -21,6 +21,9 @@ class OutreachTest(unittest.TestCase):
                                                     "body": "Hi, I saw you bake sourdough daily. Could online orders help?\n\nZahran",
                                                     "follow1": "Just checking you saw my note.", "follow2": "Last one from me.", "hook": "bakes sourdough daily"}
         tools.fetch_text = lambda url, limit=2500: "Sunny Café bakes sourdough daily in Al Quoz."
+        d = outreach.load()
+        d["settings"]["offer"] = "Ordering websites in 10 days"
+        outreach.save(d)
 
     def tearDown(self):
         store.DATA_DIR, store.STUDIO_DIR = self._data, self._studio
@@ -38,9 +41,9 @@ class OutreachTest(unittest.TestCase):
         key = "hello@sunnycafe.ae"
         l = outreach.lead(key)
         self.assertTrue(l["mail"]["researched"])
-        self.assertTrue(l["mailto"]["first"].startswith("mailto:hello@sunnycafe.ae?subject=Your%20Al%20Quoz"))
+        self.assertTrue(l["mailto"]["first"]["mail"].startswith("mailto:hello@sunnycafe.ae?subject=Your%20Al%20Quoz"))
         outreach.mark(key, "edit", {"subject_pick": "b"})
-        self.assertIn("Quick%20idea", outreach.lead(key)["mailto"]["first"])
+        self.assertIn("Quick%20idea", outreach.lead(key)["mailto"]["first"]["mail"])
         outreach.mark(key, "sent")
         s = outreach.load()["settings"]
         l = outreach.load()["leads"][key]
@@ -50,13 +53,60 @@ class OutreachTest(unittest.TestCase):
         l = outreach.load()["leads"][key]
         self.assertEqual(outreach.follow_due(l, s, datetime.date.today() + datetime.timedelta(days=4)), 2)
 
+    def test_no_pitch_no_emails(self):
+        d = outreach.load()
+        d["settings"]["offer"] = ""
+        outreach.save(d)
+        outreach.add_leads([{"business": "Sunny Café", "email": "hello@sunnycafe.ae"}])
+        with self.assertRaises(outreach.NoPitch):
+            outreach.write_drafts()
+        self.assertIn("Tell Mateo what you offer", outreach.run())
+
+    def test_removed_leads_stay_out_and_emails_found_later(self):
+        outreach.add_leads([{"business": "Sunny Café", "website": "https://www.sunnycafe.ae/"}, {"business": "Bloom", "email": "info@bloom.ae", "website": "bloom.ae"}])
+        self.assertEqual(outreach.load()["leads"]["sunnycafe.ae"]["stage"], "no_email")
+        self.assertEqual(outreach.add_leads([{"business": "Sunny Café", "email": "hello@sunnycafe.ae", "website": "sunnycafe.ae"}]), 0)
+        l = outreach.load()["leads"]["hello@sunnycafe.ae"]  # same business: email filled in, ready to write
+        self.assertEqual(l["stage"], "new")
+        self.assertEqual(outreach.add_leads([{"business": "Bloom", "email": "sales@bloom.ae", "website": "bloom.ae"}]), 0)  # same site
+        outreach.mark("info@bloom.ae", "delete")
+        self.assertEqual(outreach.add_leads([{"business": "Bloom", "email": "info@bloom.ae", "website": "bloom.ae"}]), 0)
+        self.assertNotIn("info@bloom.ae", outreach.load()["leads"])
+
+    def test_sent_email_is_a_record_and_links(self):
+        outreach.add_leads([{"business": "Sunny Café", "email": "hello@sunnycafe.ae"}])
+        seen = {}
+        llm.chat = lambda msgs, schema=None, **k: seen.setdefault("p", msgs[1]["content"]) and {"subject": "S", "subject_b": "S2", "body": "B", "follow1": "F1", "follow2": "F2", "hook": ""}
+        outreach.run(note="Offer a free tasting this week")
+        self.assertIn("free tasting", seen["p"])
+        k = "hello@sunnycafe.ae"
+        outreach.mark(k, "sent")
+        outreach.mark(k, "edit", {"body": "changed", "follow1": "new follow-up"})
+        m = outreach.load()["leads"][k]["mail"]
+        self.assertEqual(m["body"], "B")  # what was sent stays as sent
+        self.assertEqual(m["follow1"], "new follow-up")
+        self.assertEqual(outreach.write_drafts(only=k), (0, ["That email was already sent, so it stays as it was."]))
+        links = outreach.lead(k)["mailto"]
+        self.assertTrue(links["first"]["gmail"].startswith("https://mail.google.com/mail/?view=cm"))
+        self.assertIn("su=S&", links["first"]["gmail"] + "&")
+        self.assertTrue(links["follow1"]["mail"].startswith("mailto:hello@sunnycafe.ae?subject=Re%3A%20S"))
+
+    def test_model_down_is_said_plainly(self):
+        outreach.add_leads([{"business": "A", "email": "a@a.ae"}, {"business": "B", "email": "b@b.ae"}])
+        llm.chat = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("Ollama error: connection refused"))
+        done, problems = outreach.write_drafts()
+        self.assertEqual(done, 0)
+        self.assertEqual(len(problems), 1)  # stops at the first: the rest would fail the same way
+        self.assertIn("AI model isn't answering", problems[0])
+
     def test_replies_are_spotted(self):
         outreach.add_leads([{"business": "Sunny Café", "email": "hello@sunnycafe.ae"}])
         outreach.write_drafts()
         outreach.mark("hello@sunnycafe.ae", "sent")
         db.set_settings({"email_accounts": [{"user": "me@mine.ae", "label": "Work"}]})
-        tools.fetch_emails = lambda a, count=15, password=None: [{"from_addr": "owner@sunnycafe.ae", "subject": "Re: Your Al Quoz bakery",
-                                                                  "snippet": "Yes, call me", "date": "today", "account": "Work"}]
+        tools.fetch_emails = lambda a, count=15, password=None: [
+            {"from_addr": "news@sunnycafe.ae", "subject": "Our old newsletter", "snippet": "", "date": "Mon, 01 Jan 2024 09:00:00 +0400", "account": "Work"},
+            {"from_addr": "owner@sunnycafe.ae", "subject": "Re: Your Al Quoz bakery", "snippet": "Yes, call me", "date": "today", "account": "Work"}]
         try:
             found, note = outreach.check_replies()
         finally:

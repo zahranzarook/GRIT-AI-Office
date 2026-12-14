@@ -24,7 +24,7 @@
         <div class="spy-acts"><button class="pill-btn" id="obSet">⚙︎ Your pitch</button><button class="pill-btn" id="obAdd">＋ Add leads</button>
           <button class="pill-btn accent" id="obRun">✍️ Write new emails</button></div></div>
       ${d.running.on ? `<div class="spy-run"><span class="spy-dot"></span>${esc(d.running.step || "Working")}…</div>` : ""}
-      ${noSetup ? `<div class="spy-note">First, tell Mateo what you offer (<b>⚙︎ Your pitch</b>). Every email he writes is built on it.</div>` : ""}
+      ${journey(d)}
       <div class="spy-kpis">
         ${kpi(c.leads_total, "leads")}${kpi(c.drafts, "ready to send")}${kpi(c.sent, "sent")}${kpi(c.replied, "replies")}
         ${kpi(c.reply_rate == null ? "—" : c.reply_rate + "%", "reply rate")}${kpi(c.followups_due, "follow-ups due today")}
@@ -42,11 +42,27 @@
     wide(true);
     $$("[data-f]").forEach(x => x.onclick = () => { filter = x.dataset.f; openDesk(); });
     $$("[data-lead]").forEach(x => x.onclick = () => openLead(x.dataset.lead));
-    $("#obRun").onclick = async () => { await api("/api/outreach/run", {}); toast("Mateo is on it"); setTimeout(openDesk, 1200); };
+    $("#obRun").onclick = async () => {
+      if (!(d.settings.offer || "").trim()) { toast("First tell Mateo what you offer"); return setSheet(d.settings); }
+      try { const r = await api("/api/outreach/run", {}); if (r.error) return toast(r.error); toast(r.started ? "Mateo is on it" : "Mateo is already working"); } catch (e) { return toast(e.message); }
+      setTimeout(openDesk, 1200); };
     $("#obAdd").onclick = addSheet;
     $("#obSet").onclick = () => setSheet(d.settings);
     $("#obXl").onclick = async () => { const r = await api("/api/outreach/export", {}); toast(r.error || "Saved: " + r.path); };
     if (d.running.on) timer = setTimeout(() => { if ($(".ob")) openDesk(); }, 3000);
+  }
+
+  /* the five steps, with where the owner is now */
+  function journey(d) {
+    const c = d.counts, pitch = !!(d.settings.offer || "").trim();
+    const steps = [
+      ["⚙︎", "Your pitch", pitch ? "Set" : "Tell Mateo what you offer", pitch, !pitch],
+      ["👥", "Leads", c.leads_total ? c.leads_total + " lead" + (c.leads_total === 1 ? "" : "s") + (c.no_email ? " · " + c.no_email + " without email" : "") : "From Aiko, or add your own", c.leads_total > 0, pitch && !c.leads_total],
+      ["✍️", "Emails written", c.emails ? c.emails + " written" + (c.new ? " · " + c.new + " waiting" : "") : "Press “Write new emails”", c.emails > 0, pitch && c.leads_total > 0 && (!c.emails || c.new > 0)],
+      ["📤", "You send", c.drafts ? c.drafts + " ready to send" : c.sent ? c.sent + " sent" : "From your own email", c.sent > 0, c.drafts > 0],
+      ["↩︎", "Follow-ups & replies", (c.followups_due ? c.followups_due + " follow-up" + (c.followups_due === 1 ? "" : "s") + " due · " : "") + c.replied + " repl" + (c.replied === 1 ? "y" : "ies"), c.replied > 0, c.followups_due > 0 || c.replied > c.won],
+    ];
+    return `<ol class="ob-journey">${steps.map(([i, t, sub, done, now], k) => `<li class="${now ? "now" : done ? "done" : ""}"><span>${done && !now ? "✓" : k + 1}</span><b>${i} ${esc(t)}</b><small>${esc(sub)}</small></li>`).join("")}</ol>`;
   }
 
   function kpi(n, label) { return `<div class="spy-kpi"><b>${esc(String(n))}</b><span>${esc(label)}</span></div>`; }
@@ -69,18 +85,20 @@
         <div class="field"><label>Email</label><input id="obEmail" placeholder="name@business.com"></div><button class="pill-btn accent" id="obEmailGo">Save</button></section>` : ""}
       ${l.mail ? `<div class="spy-cols">
         <section class="spy-box"><h3>✉️ First email ${l.sent ? `<small>sent ${esc(l.sent)}</small>` : ""}</h3>
-          <div class="ob-subj"><label><input type="radio" name="obS" value="a" ${m.subject_pick !== "b" ? "checked" : ""}> <input id="obSa" value="${esc(m.subject)}"></label>
+          ${l.sent ? `<div class="ob-subj"><b>${esc(subj)}</b><span class="hint">This is what you sent, kept as a record.</span></div>` : `<div class="ob-subj"><label><input type="radio" name="obS" value="a" ${m.subject_pick !== "b" ? "checked" : ""}> <input id="obSa" value="${esc(m.subject)}"></label>
             <label><input type="radio" name="obS" value="b" ${m.subject_pick === "b" ? "checked" : ""}> <input id="obSb" value="${esc(m.subject_b || "")}"></label>
-            <span class="hint">Two subject lines: pick the one you like.</span></div>
-          <textarea id="obBody" rows="11">${esc(m.body)}</textarea>
+            <span class="hint">Two subject lines: pick the one you like.</span></div>`}
+          <textarea id="obBody" rows="11" ${l.sent ? "readonly" : ""}>${esc(m.body)}</textarea>
           ${m.hook ? `<span class="hint">Personal detail used: ${esc(m.hook)}${m.researched ? " (from their website)" : ""}</span>` : !m.researched ? `<span class="hint">Their website couldn't be read, so this one is more general. Check it before sending.</span>` : ""}
-          <div class="sheet-actions">
-            <button class="pill-btn" id="obSave">Save edits</button><button class="pill-btn" id="obRe">↻ Rewrite</button><button class="pill-btn" data-copy="first">Copy</button>
-            ${l.sent ? "" : `<a class="pill-btn accent" id="obOpen" href="${esc(mt.first || "#")}">Open in Mail</a><button class="pill-btn" data-m="sent">✓ Mark as sent</button>`}</div></section>
+          ${l.sent ? `<div class="sheet-actions"><button class="pill-btn" data-copy="first">Copy</button></div>` : `<div class="sheet-actions">
+            <button class="pill-btn" id="obSave">Save edits</button><button class="pill-btn" id="obRe">↻ Rewrite</button><button class="pill-btn" data-copy="first">Copy</button></div>
+          <div class="ob-send"><b>Send it from your own email</b><span class="hint">Opens a ready email in your account. You press Send there; the office never sends anything.</span>
+            <div class="sheet-actions">${sendBtns("first")}<button class="pill-btn" data-m="sent">✓ I sent it</button></div></div>`}</section>
         <section class="spy-box"><h3>↩︎ Follow-ups</h3>
           ${[1, 2].map(n => `<div class="ob-fu ${l.due === n ? "due" : ""}"><b>Follow-up ${n}</b> ${l["follow" + n + "_sent"] ? `<small>sent ${esc(l["follow" + n + "_sent"])}</small>` : l.due === n ? `<span class="ob-due">due now</span>` : ""}
             <textarea id="obF${n}" rows="5">${esc(m["follow" + n] || "")}</textarea>
-            ${l.sent && !l["follow" + n + "_sent"] && l.stage === "sent" && (n === 1 || l.follow1_sent) ? `<div class="sheet-actions"><a class="pill-btn" href="${esc(mt["follow" + n] || "#")}">Open in Mail</a><button class="pill-btn" data-m="follow${n}">✓ Mark as sent</button><button class="pill-btn" data-copy="follow${n}">Copy</button></div>` : ""}</div>`).join("")}
+            ${l.sent && !l["follow" + n + "_sent"] && l.stage === "sent" && (n === 1 || l.follow1_sent) ? `<div class="sheet-actions">${sendBtns("follow" + n)}<button class="pill-btn" data-m="follow${n}">✓ I sent it</button><button class="pill-btn" data-copy="follow${n}">Copy</button></div>` : ""}</div>`).join("")}
+          ${!l.sent ? `<p class="hint">Follow-ups unlock once you send the first email: number 1 is due ${esc(String(l.follow_days[0]))} days later if they haven't replied, number 2 by day ${esc(String(l.follow_days[1]))}. You can change the days in Your pitch.</p>` : l.stage !== "sent" ? `<p class="hint">Follow-ups stop once they reply or you mark the lead won or not interested.</p>` : ""}
           <h3>🕓 History</h3><ul class="spy-list small">${(l.history || []).slice().reverse().map(h => `<li>${esc(h.date)} · ${esc(h.what)}</li>`).join("")}</ul>
           <h3>Notes</h3><textarea id="obNotes" rows="3" placeholder="Anything to remember about them">${esc(l.notes || "")}</textarea></section>
       </div>` : l.stage === "new" ? `<div class="spy-empty"><b>Not written yet</b><span>Press “Write this email now”.</span><button class="pill-btn accent" id="obRe">✍️ Write this email now</button></div>` : ""}
@@ -93,10 +111,19 @@
     const clean = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
     const save = () => api("/api/outreach/mark", { key, what: "edit", data: clean(edits()) });
     if ($("#obSave")) $("#obSave").onclick = async () => { await save(); toast("Saved"); openLead(key); };
-    if ($("#obOpen")) $("#obOpen").onclick = async e => { e.preventDefault(); await save(); const f = await api("/api/outreach/lead", { key }); location.href = f.mailto.first;
-      setTimeout(async () => { if (await ask({ text: "Did you send it?", ok: "Yes, mark as sent" })) { await api("/api/outreach/mark", { key, what: "sent" }); openLead(key); } }, 1500); };
-    if ($("#obRe")) $("#obRe").onclick = async () => { await api("/api/outreach/rewrite", { key }); toast("Mateo is rewriting it"); setTimeout(() => openLead(key), 6000); };
-    $$("[data-copy]").forEach(b => b.onclick = async () => { const k = b.dataset.copy; const subj = ($("[name=obS]:checked") || {}).value === "b" ? $("#obSb").value : $("#obSa").value;
+    $$("[data-send]").forEach(b => b.onclick = async () => {
+      const [which, how] = b.dataset.send.split(":");
+      if (!l.sent) await save();
+      const f = await api("/api/outreach/lead", { key });
+      const url = ((f.mailto || {})[which] || {})[how];
+      if (!url) return toast("Couldn't make the email");
+      if (how === "mail") location.href = url; else window.open(url, "_blank", "noopener");
+      setTimeout(async () => { if (await ask({ text: "Did you send it?", ok: "Yes, I sent it" })) { await api("/api/outreach/mark", { key, what: which === "first" ? "sent" : which }); openLead(key); } }, 1800);
+    });
+    if ($("#obRe")) $("#obRe").onclick = async () => {
+      if (!(await ask({ text: "Write this email again? Your edits to it will be replaced.", ok: "Rewrite" }))) return;
+      const r = await api("/api/outreach/rewrite", { key }); toast(r.started ? "Mateo is rewriting it" : "Mateo is busy, try again in a moment"); setTimeout(() => openLead(key), 7000); };
+    $$("[data-copy]").forEach(b => b.onclick = async () => { const k = b.dataset.copy; const subj = $("#obSa") ? (($("[name=obS]:checked") || {}).value === "b" ? $("#obSb").value : $("#obSa").value) : (m.subject_pick === "b" && m.subject_b ? m.subject_b : m.subject);
       const text = k === "first" ? "Subject: " + subj + "\n\n" + $("#obBody").value : $("#obF" + k.slice(-1)).value;
       try { await navigator.clipboard.writeText(text); toast("Copied"); } catch (e) { toast("Couldn't copy"); } });
     $$("[data-m]").forEach(b => b.onclick = async () => {
@@ -107,6 +134,11 @@
     });
     if ($("#obEmailGo")) $("#obEmailGo").onclick = async () => { await api("/api/outreach/mark", { key, what: "edit", data: { email: $("#obEmail").value.trim() } }); openLead(key); };
     const ta = $("#obNotes"); if (ta) ta.onchange = save;
+  }
+
+  function sendBtns(which) {
+    return [["mail", "Open in Mail app"], ["gmail", "Open in Gmail"], ["outlook", "Open in Outlook"]]
+      .map(([how, label], i) => `<button class="pill-btn ${i === 0 && which === "first" ? "accent" : ""}" data-send="${which}:${how}">${label}</button>`).join("");
   }
 
   function addSheet() {

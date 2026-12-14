@@ -571,7 +571,11 @@ def run_bot(bot, given_input, step):
         return hire.run(bot, given_input, sub)
     if tool == "outreach":  # Mateo: leads in, personal emails written, replies spotted (nothing is sent)
         from . import outreach
-        return {"output": outreach.run(sub), "notes": "", "path": outreach.export_excel()}
+        team = chain("team")
+        note = "" if team and team.get("step", 0) > 0 else re.sub(r"(?im)^\s*brand\s*:.*$", "", given_input or "").strip()  # the owner's own words, not a teammate's report
+        if team and team.get("instructions"):
+            note = (note + "\n" + team["instructions"]).strip()
+        return {"output": outreach.run(sub, note), "notes": "", "path": outreach.export_excel()}
     if tool == "spy":  # Zane: today's round of competitor websites and YouTube channels
         from . import spy
         if not spy.competitors():

@@ -426,11 +426,11 @@ class Handler(BaseHTTPRequestHandler):
                 rows = data.get("rows") or outreach.parse_pasted(data.get("text") or "")
                 return self.send_json({"added": outreach.add_leads(rows)})
             if path == "/api/outreach/run":
-                return self.send_json({"started": outreach.start()})
+                if not (outreach.load()["settings"].get("offer") or "").strip():
+                    return self.send_json({"error": "Tell Mateo what you offer first (Your pitch)."}, 400)
+                return self.send_json({"started": outreach.start(data.get("note") or "")})
             if path == "/api/outreach/rewrite":  # one lead's emails again, in the background
-                key = data.get("key") or ""
-                threading.Thread(target=outreach.write_drafts, kwargs={"only": key}, daemon=True).start()
-                return self.send_json({"started": True})
+                return self.send_json({"started": outreach.rewrite(data.get("key") or "")})
             if path == "/api/outreach/settings":
                 with outreach.LOCK:
                     d = outreach.load()

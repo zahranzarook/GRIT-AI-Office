@@ -121,14 +121,28 @@ def sync_leads():
     return added
 
 
+def _site(lead):
+    return re.sub(r"^https?://(www\.)?", "", (lead.get("website") or "").strip().lower()).split("/")[0]
+
+
 def add_leads(rows, source="added by you"):
+    """New leads join once. Removed ones stay out; one that had no email gets it when the sheet has it now."""
     n = 0
     with LOCK:
         d = load()
+        removed = set(d.get("removed") or [])
         for row in rows:
             lead = _clean_lead(row, source)
             k = _key(lead)
-            if not k or k in d["leads"]:
+            if not k or k in d["leads"] or k in removed or (_site(lead) and _site(lead) in removed):
+                continue
+            same = next((kk for kk, l in d["leads"].items() if _site(lead) and _site(l) == _site(lead)), None)
+            if same:  # the same business (by website)
+                old = d["leads"][same]
+                if lead["email"] and not old.get("email"):  # Aiko found their email since: it can be written now
+                    old.update(email=lead["email"], contact=old.get("contact") or lead["contact"], stage="new")
+                    old.setdefault("history", []).append({"date": today(), "what": "Email address found (%s)" % source})
+                    d["leads"][lead["email"]] = d["leads"].pop(same)
                 continue
             lead.update(stage="new" if lead["email"] else "no_email", added=today(), history=[{"date": today(), "what": "Added (%s)" % source}])
             d["leads"][k] = lead
@@ -163,7 +177,18 @@ def _research(lead, step):
     return tools.fetch_text(url, 1800)
 
 
-def write_one(lead, settings, step=None):
+class NoPitch(RuntimeError):
+    pass
+
+
+def _friendly(e):
+    t = str(e)
+    if re.search(r"(?i)ollama|connection refused|urlopen|timed out|<!doctype", t):
+        return "your AI model isn't answering. Open the Ollama app (or Settings › AI model) and try again."
+    return t[:120]
+
+
+def write_one(lead, settings, step=None, note=""):
     """Subject lines, the email and two follow-ups for one lead, from facts on their own website."""
     from . import llm, tools
     step = step or (lambda s: None)
@@ -178,6 +203,7 @@ def write_one(lead, settings, step=None):
                                                                   ("Write in %s." % settings["language"]) if settings.get("language") else "Write in English.")
     user = {"lead": {k: lead.get(k, "") for k in ("business", "contact", "city", "why")}, "website_facts": facts[:1800],
             "our_business": tools.brand_card(b)[:1200] if b else "", "our_offer": settings.get("offer") or "",
+            "this_time": note[:600],
             "sender": settings.get("sender") or store.owner() or ""}
     schema = {"type": "object", "properties": {k: {"type": "string"} for k in ("subject", "subject_b", "body", "follow1", "follow2", "hook")},
               "required": ["subject", "subject_b", "body", "follow1", "follow2", "hook"]}
@@ -190,9 +216,13 @@ def write_one(lead, settings, step=None):
             "researched": bool(facts), "written": today(), "subject_pick": "a"}
 
 
-def write_drafts(step=None, limit=25, only=None):
+def write_drafts(step=None, limit=25, only=None, note=""):
     step = step or (lambda s: None)
     d = load()
+    if not (d["settings"].get("offer") or "").strip():
+        raise NoPitch("Tell Mateo what you offer first (his desk › Your pitch). Every email is built on it.")
+    if only and (d["leads"].get(only) or {}).get("sent"):
+        return 0, ["That email was already sent, so it stays as it was."]
     if only:  # (re)write one lead's emails, whatever its stage
         todo = [only] if (d["leads"].get(only) or {}).get("email") else []
     else:
@@ -202,9 +232,11 @@ def write_drafts(step=None, limit=25, only=None):
         step("Email %d of %d" % (i, len(todo)))
         lead = load()["leads"].get(k)
         try:
-            mail = write_one(lead, d["settings"], step)
+            mail = write_one(lead, d["settings"], step, note)
         except Exception as e:
-            problems.append("%s: %s" % (lead.get("business"), str(e)[:100]))
+            problems.append("%s: %s" % (lead.get("business"), _friendly(e)))
+            if "AI model" in problems[-1]:
+                break  # no model: the others would fail the same way
             continue
         with LOCK:
             d2 = load()
@@ -220,6 +252,22 @@ def write_drafts(step=None, limit=25, only=None):
 
 
 # ── the pipeline ──
+
+def rewrite(key):
+    """One lead's emails again (the desk's Rewrite button), shown as Mateo's work in progress."""
+    if RUNNING["on"]:
+        return False
+    def go():
+        RUNNING.update(on=True, step="Rewriting")
+        try:
+            write_drafts(lambda x: RUNNING.update(step=x), only=key)
+        except Exception as e:
+            RUNNING.update(step=str(e)[:120])
+        finally:
+            RUNNING.update(on=False)
+    threading.Thread(target=go, daemon=True).start()
+    return True
+
 
 def follow_due(lead, settings, on=None):
     """Which follow-up is due now (1 or 2), or 0."""
@@ -253,16 +301,18 @@ def mark(key, what, extra=None):
             l["stage"] = "draft" if l.get("mail") else ("new" if l.get("email") else "no_email")
         elif what == "edit":
             m = l.setdefault("mail", {})
+            locked = ("subject", "subject_b", "body", "subject_pick") if l.get("sent") else ()  # what was sent stays as sent
             for k in ("subject", "subject_b", "body", "follow1", "follow2", "subject_pick"):
-                if k in (extra or {}):
+                if k in (extra or {}) and k not in locked and not (k == "follow1" and l.get("follow1_sent")) and not (k == "follow2" and l.get("follow2_sent")):
                     m[k] = str(extra[k])[:5000]
             for k in ("email", "contact", "notes", "business", "website"):
                 if k in (extra or {}):
                     l[k] = str(extra[k])[:500]
             if l.get("email") and l.get("stage") == "no_email":
                 l["stage"] = "new"
-        elif what == "delete":
-            d["leads"].pop(key, None)
+        elif what == "delete":  # gone for good: a later sync from Aiko's sheet doesn't bring it back
+            gone = d["leads"].pop(key, None) or {}
+            d["removed"] = sorted(set(d.get("removed") or []) | {key} | ({_site(gone)} if _site(gone) else set()))
             save(d)
             return {}
         label = {"sent": "Marked as sent", "follow1": "Follow-up 1 sent", "follow2": "Follow-up 2 sent", "replied": "Replied",
@@ -297,6 +347,8 @@ def check_replies(step=None):
         for m in mails:
             addr = (m.get("from_addr") or "").lower()
             k = waiting.get(addr) or domains.get(addr.split("@")[-1])
+            if k and not _after(m.get("date"), d["leads"][k].get("sent")):
+                k = None  # mail from them before we wrote: not a reply
             if k:
                 with LOCK:
                     d2 = load()
@@ -308,6 +360,17 @@ def check_replies(step=None):
                         save(d2)
                         found += 1
     return found, "; ".join(notes)
+
+
+def _after(maildate, sent):
+    """Was this mail received on or after the day we sent? Unknown dates count (better a reply too many than missed)."""
+    if not (maildate and sent):
+        return True
+    try:
+        import email.utils
+        return email.utils.parsedate_to_datetime(maildate).date().isoformat() >= sent
+    except (TypeError, ValueError, IndexError):
+        return True
 
 
 def counts():
@@ -333,6 +396,8 @@ def board():
     rows.sort(key=lambda r: (0 if r["due"] else 1, order.get(r["stage"], 9), r.get("added", "")))
     c = counts()
     c["reply_rate"] = int(round(100.0 * c["replied"] / c["sent"])) if c["sent"] else None
+    c["no_email"] = len([r for r in rows if r["stage"] == "no_email"])
+    c["new"] = len([r for r in rows if r["stage"] == "new"])
     return {"rows": rows, "counts": c, "settings": s, "running": dict(RUNNING), "leads_file": bool(leads_file()),
             "inbox": bool(store.settings().get("email_accounts"))}
 
@@ -342,7 +407,8 @@ def lead(key):
     l = d["leads"].get(key)
     if not l:
         return None
-    return dict(l, key=key, due=follow_due(l, d["settings"]), mailto=mailto(l, d["settings"]))
+    return dict(l, key=key, due=follow_due(l, d["settings"]), mailto=mailto(l, d["settings"]),
+                follow_days=[int(d["settings"]["follow1"]), int(d["settings"]["follow2"])])
 
 
 def mailto(l, s=None):
@@ -350,16 +416,21 @@ def mailto(l, s=None):
     if not (l.get("email") and m):
         return {}
     subj = m.get("subject_b") if m.get("subject_pick") == "b" and m.get("subject_b") else m.get("subject", "")
-    out = {"first": "mailto:%s?%s" % (l["email"], urllib.parse.urlencode({"subject": subj, "body": m.get("body", "")}, quote_via=urllib.parse.quote))}
+    q = lambda d: urllib.parse.urlencode(d, quote_via=urllib.parse.quote)
+    def links(subject, body):  # your own mail app, or Gmail / Outlook in the browser: you press Send there
+        return {"mail": "mailto:%s?%s" % (urllib.parse.quote(l["email"], safe="@"), q({"subject": subject, "body": body})),
+                "gmail": "https://mail.google.com/mail/?" + q({"view": "cm", "fs": "1", "to": l["email"], "su": subject, "body": body}),
+                "outlook": "https://outlook.office.com/mail/deeplink/compose?" + q({"to": l["email"], "subject": subject, "body": body})}
+    out = {"first": links(subj, m.get("body", ""))}
     for n in ("1", "2"):
         if m.get("follow" + n):
-            out["follow" + n] = "mailto:%s?%s" % (l["email"], urllib.parse.urlencode({"subject": "Re: " + subj, "body": m["follow" + n]}, quote_via=urllib.parse.quote))
+            out["follow" + n] = links("Re: " + subj, m["follow" + n])
     return out
 
 
 # ── running ──
 
-def run(step=None):
+def run(step=None, note=""):
     """Mateo's round: new leads in, emails written, replies spotted, follow-ups listed. Returns a short report."""
     step = step or (lambda s: None)
     if RUNNING["on"]:
@@ -373,14 +444,17 @@ def run(step=None):
         except Exception as e:
             added = 0
             up("Couldn't read Leads.xlsx: %s" % e)
-        written, problems = write_drafts(up)
+        try:
+            written, problems = write_drafts(up, note=note)
+        except NoPitch as e:
+            written, problems = 0, [str(e)]
         replies, note = check_replies(up)
         c = counts()
         lines = ["%d new lead%s, %d email%s written, %d new repl%s." % (added, "" if added == 1 else "s", written, "" if written == 1 else "s",
                                                                        replies, "y" if replies == 1 else "ies"),
                  "Ready to send: %d · Sent: %d · Replies: %d · Follow-ups due: %d" % (c["drafts"], c["sent"], c["replied"], c["followups_due"])]
         if problems:
-            lines.append("Couldn't write: " + "; ".join(problems[:5]))
+            lines.append(problems[0] if isinstance(problems[0], str) and problems[0].startswith("Tell Mateo") else "Couldn't write: " + "; ".join(problems[:5]))
         if note:
             lines.append(note)
         lines.append("Open Mateo's desk to read, edit and send them from your own mail app. Nothing was sent.")
@@ -390,10 +464,10 @@ def run(step=None):
         export_excel()
 
 
-def start():
+def start(note=""):
     if RUNNING["on"]:
         return False
-    threading.Thread(target=run, daemon=True).start()
+    threading.Thread(target=run, kwargs={"note": note}, daemon=True).start()
     return True
 
 
