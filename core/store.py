@@ -254,8 +254,8 @@ DEFAULT_DEPARTMENTS = [
      "instructions": "Keep the whole office on track.",
      "members": ["manager"],
      "teams": [
-         {"id": "team-check", "name": "Daily team check", "output": "files", "schedule": dict(WEEKDAYS_9),
-          "steps": ["manager"], "instructions": "Check what every department got done, what's stuck and what comes next."},
+         {"id": "team-check", "name": "Daily brief", "output": "files", "schedule": dict(WEEKDAYS_9, time="18:00"),
+          "steps": ["manager"], "instructions": "Write the daily brief: what every department got done, what's stuck and what comes next."},
      ]},
 ]
 
@@ -346,14 +346,14 @@ DEFAULT_BOTS = [
     {
         "id": "inbox",
         "name": "Mateo",
-        "title": "EMAIL WRITER",
+        "title": "OUTREACH",
         "emoji": "✉️",
         "color": "#5d8573",
-        "tool": "agent",
+        "tool": "outreach",
         "avatar": "m-glasses",
         "brand": "",
-        "role": "You are Mateo, the team's marketing email writer. Open Leads.xlsx in your work folder and, for every lead with an email address that isn't in Outreach.xlsx yet, write one short, personal email: mention something specific about their business, say clearly how we can help, end with one simple question. Save them in Outreach.xlsx (tab Emails; columns: Business, Contact name, Email, Subject, Email text, Status) with Email as the unique column and Status \"Draft, not sent\". You write the emails; you never send them.",
-        "task": "Write a personal outreach email for each new lead in Leads.xlsx and save them in Outreach.xlsx.",
+        "role": "You are Mateo, the team's outreach specialist. For every lead with an email address you read their public website, then write a short, personal email that mentions something real about their business, says plainly how we can help and ends with one simple question, plus two polite follow-ups. You never send anything: the owner sends from his own mail app.",
+        "task": "Write personal emails and follow-ups for new leads, and spot replies.",
         "next": "",
         "schedule": {
             "enabled": False,
@@ -745,8 +745,19 @@ def _seeded(kind, defaults, read, write):
     return items
 
 
+MATEO_OLD_ROLE = "You are Mateo, the team's marketing email writer. Open Leads.xlsx in your work folder and, for every lead with an email address that isn't in Outreach.xlsx yet, write one short, personal email: mention something specific about their business, say clearly how we can help, end with one simple question. Save them in Outreach.xlsx (tab Emails; columns: Business, Contact name, Email, Subject, Email text, Status) with Email as the unique column and Status \"Draft, not sent\". You write the emails; you never send them."
+
+
 def bots():
-    return _seeded("agents", DEFAULT_BOTS, db.agents, db.save_agents)
+    items = _seeded("agents", DEFAULT_BOTS, db.agents, db.save_agents)
+    if not db.get_setting("_upgraded_mateo", False):  # offices made before his outreach desk: upgrade Mateo if untouched
+        new = next((b for b in DEFAULT_BOTS if b["id"] == "inbox"), None)
+        for b in items:
+            if b.get("id") == "inbox" and b.get("tool") == "agent" and (b.get("role") or "").strip() == MATEO_OLD_ROLE and new:
+                b.update(tool="outreach", role=new["role"], task=new["task"], title=new["title"])
+                db.save_agents(items)
+        db.set_settings({"_upgraded_mateo": True})
+    return items
 
 
 def save_bots(items):

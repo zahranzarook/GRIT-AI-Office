@@ -569,6 +569,9 @@ def run_bot(bot, given_input, step):
         if team and team.get("step", 0) > 0:  # work passed on by a teammate, not a new request from the owner
             bot = dict(bot, _handoff=team.get("prev", "your teammate"))
         return hire.run(bot, given_input, sub)
+    if tool == "outreach":  # Mateo: leads in, personal emails written, replies spotted (nothing is sent)
+        from . import outreach
+        return {"output": outreach.run(sub), "notes": "", "path": outreach.export_excel()}
     if tool == "spy":  # Zane: today's round of competitor websites and YouTube channels
         from . import spy
         if not spy.competitors():
@@ -1254,7 +1257,11 @@ def manage(bot, given_input, sub):
         if video_script and not video.voiceover_section(draft):  # the review broke the script's shape: keep the original
             draft = given_input
         return {"notes": "👔 %s's review\n" % bot["name"] + notes, "output": draft}
-    sub("Checking on everyone")
+    from . import brief
+    return brief.make(sub)  # the daily brief: facts from the office's records, saved as a Word document
+
+
+def _old_team_check(bot, sub):
     team = []
     for b in store.bots():
         if b["id"] == bot["id"]:

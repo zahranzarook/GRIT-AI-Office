@@ -78,26 +78,28 @@ class DepartmentTests(unittest.TestCase):
                 return json.dumps({"tool": "sheet_add_rows", "args": {"file": "Leads.xlsx", "tab": "Leads",
                                    "columns": ["Business", "Website", "Email"], "rows": [["Blue Gym", "bluegym.ae", "hi@bluegym.ae"]],
                                    "unique_by": "Website"}} if first else {"tool": "finish", "args": {"summary": "1 lead"}})
-            if "email writer" in prompt:
-                seen["handoff"] = "WORK HANDED TO YOU BY Aiko" in prompt
-                if first:
-                    return json.dumps({"tool": "read_file", "args": {"name": "Leads.xlsx"}})
-                seen["read_leads"] = "bluegym.ae" in prompt
-                return json.dumps({"tool": "finish", "args": {"summary": "1 draft"}})
             return json.dumps({"tool": "finish", "args": {"summary": "ok"}})
 
         hire._think = think
+        from core import llm, outreach  # Mateo (outreach desk) writes from Aiko's sheet with the model
+        old_chat, old_fetch = llm.chat, tools.fetch_text
+        llm.chat = lambda *a, **k: {"subject": "Hi", "subject_b": "Hello", "body": "Body", "follow1": "F1", "follow2": "F2", "hook": ""}
+        tools.fetch_text = lambda *a, **k: ""
         step = lambda s: None
         step.job = {"steps": [], "partial": []}
-        res = agent.run_department(step, "marketing", "lead-outreach", "gyms in Sharjah")
+        try:
+            res = agent.run_department(step, "marketing", "lead-outreach", "gyms in Sharjah")
+        finally:
+            llm.chat, tools.fetch_text = old_chat, old_fetch
         self.assertEqual([r["name"] for r in res], ["Aiko", "Mateo"])
         self.assertTrue(all(r["status"] == "done" for r in res))
+        self.assertEqual(seen, {"team_rules": True})
         try:
             import openpyxl  # noqa: F401  (the office installs it on first use; without it the sheet can't be read back)
-            want = {"team_rules": True, "handoff": True, "read_leads": True}
+            lead = outreach.load()["leads"].get("hi@bluegym.ae")
+            self.assertTrue(lead and lead["stage"] == "draft")  # Aiko's lead reached Mateo's desk, email written
         except ImportError:
-            want = dict(seen, team_rules=True, handoff=True)
-        self.assertEqual(seen, want)
+            pass
         folder = os.path.dirname(res[0]["path"])
         self.assertTrue(folder.startswith(os.path.join(store.STUDIO_DIR, "Marketing", "Leads to emails")))
 

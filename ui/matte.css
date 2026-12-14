@@ -373,3 +373,21 @@ a.pill-btn{text-decoration:none}
 .spy-posts li{padding:10px 12px;border-radius:12px;background:rgba(127,127,127,.07);font-size:13px;white-space:pre-wrap}
 .spy-posts em{display:block;font-style:normal;font-size:11px;opacity:.55;margin-bottom:4px}
 .spy-posts small{display:block;opacity:.6;margin-top:4px}
+/* Mateo's outreach desk */
+.spy-tabs button small{margin-left:6px;opacity:.55;font-weight:500}
+.ob-stage{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:600;background:color-mix(in srgb,var(--c) 22%,transparent);color:color-mix(in srgb,var(--c) 70%,#fff);vertical-align:middle}
+.ob-table tr[data-lead]{cursor:pointer}
+.ob-table tr[data-lead]:hover td{background:rgba(127,127,127,.06)}
+.ob-table td:nth-child(4){white-space:normal;opacity:.85}
+.ob-table td small{display:block;opacity:.55}
+.ob-due{color:#d9a441;font-weight:700;font-size:12px}
+.ob-subj{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.ob-subj label{display:flex;align-items:center;gap:8px}
+.ob-subj input:not([type]){flex:1}
+.ob textarea{width:100%;box-sizing:border-box;line-height:1.5}
+.ob-fu{padding:10px 0;border-bottom:1px solid rgba(127,127,127,.12)}
+.ob-fu.due b{color:#d9a441}
+.ob-reply{border:1px solid rgba(217,164,65,.45)}
+.ob-reply p{white-space:pre-wrap;font-size:13px}
+a.pill-btn{text-decoration:none;display:inline-flex;align-items:center}
+.ob .sub a{color:var(--accent,#83A94B);text-decoration:none}

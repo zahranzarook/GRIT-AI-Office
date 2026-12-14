@@ -413,6 +413,36 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": True})
             threading.Timer(0.5, lambda: os._exit(0)).start()
             return
+        if path.startswith("/api/outreach/"):  # Mateo's outreach desk (drafts only: the owner sends from his own mail app)
+            from core import outreach
+            if path == "/api/outreach/board":
+                return self.send_json(outreach.board())
+            if path == "/api/outreach/lead":
+                return self.send_json(outreach.lead(data.get("key") or "") or {"error": "Not found"})
+            if path == "/api/outreach/mark":
+                l = outreach.mark(data.get("key") or "", data.get("what") or "", data.get("data") or {})
+                return self.send_json({"ok": l is not None})
+            if path == "/api/outreach/add":
+                rows = data.get("rows") or outreach.parse_pasted(data.get("text") or "")
+                return self.send_json({"added": outreach.add_leads(rows)})
+            if path == "/api/outreach/run":
+                return self.send_json({"started": outreach.start()})
+            if path == "/api/outreach/rewrite":  # one lead's emails again, in the background
+                key = data.get("key") or ""
+                threading.Thread(target=outreach.write_drafts, kwargs={"only": key}, daemon=True).start()
+                return self.send_json({"started": True})
+            if path == "/api/outreach/settings":
+                with outreach.LOCK:
+                    d = outreach.load()
+                    for k in outreach.DEFAULTS:
+                        if k in data:
+                            v = data[k]
+                            d["settings"][k] = max(1, min(60, int(v or 1))) if k in ("follow1", "follow2") else str(v)[:2000]
+                    outreach.save(d)
+                return self.send_json({"ok": True})
+            if path == "/api/outreach/export":
+                p = outreach.export_excel()
+                return self.send_json({"path": p} if p else {"error": "Couldn't write Outreach.xlsx in Mateo's folder."})
         if path.startswith("/api/spy/"):  # Zane, the competitor spy: his dashboard
             from core import spy
             if path == "/api/spy/state":

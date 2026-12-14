@@ -19,6 +19,7 @@ const JOBS = {
   email: { label: "Email summary", hint: "Reads your inbox (read-only)", icon: "📬" },
   video: { label: "Make video", hint: "Episode folder → finished MP4 (Matte, Bold captions, Playful shapes or Free)", icon: "🎬" },
   chat: { label: "Think", hint: "Any custom job using your local AI model", icon: "🧠" },
+  outreach: { label: "Outreach desk", hint: "Personal emails to leads, follow-ups and replies; you send them yourself", icon: "✉️" },
   spy: { label: "Competitor spy", hint: "Watches competitors' websites and YouTube every day; opens a dashboard", icon: "🔍" },
 };
 const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
@@ -791,7 +792,7 @@ const BOT_ABOUT = {
   researcher: ["Searches the web, reads the best sources and sums up the key facts, numbers and links.", "A clear summary with the facts and source links, saved as a file.", "Find the latest prices for sourdough classes in Dubai"],
   writer: ["Writes posts, articles and video scripts in your brand's voice, from a topic or from research.", "A ready-to-post draft, saved as a file.", "Write a 40-second Reel script on 3 ways to keep bread fresh"],
   planner: ["Turns rough notes, meeting notes and voice-note text into clean notes: summary, decisions and action items.", "Tidy notes saved as a Word document.", "Paste your rough notes here…"],
-  inbox: ["Writes a separate, personal outreach email for each lead in your leads sheet.", "Email drafts saved in your folder (nothing is sent).", "Write outreach emails to the new leads offering a free tasting"],
+  inbox: ["Reads each lead's website and writes them a personal email with two follow-ups, then tracks who you've emailed, who's due a follow-up and who replied.", "An outreach desk: every lead's email, ready to send from your own mail app (nothing is sent for you).", "Write to the new leads offering a free tasting"],
   data: ["Finds businesses that match your target from public web pages and adds them to a leads spreadsheet.", "An Excel sheet of leads with website, phone, email and area.", "Find 20 cafés in Sharjah that don't have a website"],
   creative: ["Turns an approved script into a full video brief: what's said and shown in every scene, plus captions.", "A Word video brief, ready for the video editor.", "Make a video brief from this script: …"],
   editor: ["Makes a finished video from a description, a script, or a folder of your pictures and clips.", "A finished video file in the brand's folder.", "Make a 30-second video about our new cinnamon rolls"],
@@ -807,6 +808,7 @@ function botAbout(b) {
 }
 async function runBotSheet(id, preset = "", solo = false) {
   if ((botById(id) || {}).tool === "spy" && !preset && window.Spy) return Spy.open();  // Zane opens his dashboard
+  if ((botById(id) || {}).tool === "outreach" && !preset && window.Outreach) return Outreach.open();  // so does Mateo
   const b = botById(id), A = botAbout(b);
   openSheet(`<h2>${esc(b.emoji)} ${esc(b.name)}${b.title ? ` <span class="tag">${esc(b.title.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()))}</span>` : ""}</h2>
     <div class="bot-about"><p>${esc(A.about)}</p><p class="hint"><b>You get:</b> ${esc(A.out)}</p></div>
