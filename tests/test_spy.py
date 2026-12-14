@@ -103,6 +103,47 @@ class SpyTest(unittest.TestCase):
         self.assertEqual(y["videos"][0]["views"], 4200)
         self.assertIn("#eidcakes", y["videos"][0]["hashtags"])
 
+    def test_youtube_with_key_and_insights(self):
+        import json as _j
+        def fake(url, limit=0, any_type=False):
+            if "/channels?" in url:
+                return _j.dumps({"items": [{"snippet": {"title": "Sweet Crumbs", "description": "Cakes", "country": "AE", "publishedAt": "2019-01-01T00:00:00Z"},
+                                            "statistics": {"subscriberCount": "19000", "viewCount": "2400000", "videoCount": "212"},
+                                            "contentDetails": {"relatedPlaylists": {"uploads": "UU1"}},
+                                            "brandingSettings": {"channel": {"keywords": 'cakes "dubai bakery"'}}}]})
+            if "/playlistItems?" in url:
+                return _j.dumps({"items": [{"contentDetails": {"videoId": "v%d" % i}} for i in range(3)]})
+            if "/videos?" in url:
+                return _j.dumps({"items": [
+                    {"id": "v0", "snippet": {"title": "3 Eid cakes?", "publishedAt": "2026-12-10T15:00:00Z", "tags": ["eid"], "description": "#eid"},
+                     "statistics": {"viewCount": "1000", "likeCount": "50", "commentCount": "10"}, "contentDetails": {"duration": "PT45S"}},
+                    {"id": "v1", "snippet": {"title": "Sourdough at 4am", "publishedAt": "2026-12-05T06:00:00Z"},
+                     "statistics": {"viewCount": "5000", "likeCount": "100", "commentCount": "20"}, "contentDetails": {"duration": "PT8M3S"}},
+                    {"id": "v2", "snippet": {"title": "Menu", "publishedAt": "2026-11-20T06:00:00Z"},
+                     "statistics": {"viewCount": "300"}, "contentDetails": {"duration": "PT2M"}}]})
+            return FEED
+        old = spy._get
+        spy._get = fake
+        spy.youtube_key = lambda: "k"
+        try:
+            y = spy.check_youtube("https://www.youtube.com/channel/UC1234567890123456789012")
+        finally:
+            spy._get = old
+        self.assertTrue(y["full"])
+        self.assertEqual(y["subscribers"], 19000)
+        self.assertEqual(len(y["videos"]), 3)
+        self.assertTrue(y["videos"][0]["short"])
+        self.assertEqual(y["videos"][1]["seconds"], 483)
+        self.assertIn("dubai bakery", [k.strip('"') for k in y["channel_keywords"]])
+        yesterday = {"date": "2026-12-13", "yt": {"views": {"v0": 400, "v1": 4900}, "total_views": 2390000, "subscribers": 18900}}
+        st = spy.yt_stats([yesterday, {"date": "2026-12-14", "yt": y}])
+        self.assertEqual(st["rising"][0]["id"], "v0")
+        self.assertEqual(st["rising"][0]["gained"], 600)
+        self.assertEqual(st["top"][0]["id"], "v1")
+        self.assertEqual(st["shorts_share"], 33)
+        self.assertEqual(sum(map(sum, st["heat"])), 3)
+        self.assertEqual(st["titles"]["questions"], 33)
+
     @unittest.skipUnless(__import__("importlib").util.find_spec("docx") and __import__("importlib").util.find_spec("openpyxl"),
                          "needs python-docx and openpyxl")
     def test_pasted_posts_and_export(self):

@@ -76,6 +76,12 @@ def history(cid):
 def _save_history(cid, h):
     cut = (datetime.date.today() - datetime.timedelta(days=KEEP_DAYS)).isoformat()
     h["snapshots"] = [s for s in h.get("snapshots", []) if s.get("date", "") >= cut][-KEEP_DAYS:]
+    for snap in h["snapshots"][:-1]:  # older days keep just each video's views (for the trends), not the whole catalogue
+        yt = snap.get("yt") or {}
+        if yt.get("videos"):
+            yt["views"] = {v["id"]: v.get("views", 0) for v in yt["videos"]}
+            yt["latest"] = [v["id"] for v in yt["videos"][:20]]
+            del yt["videos"]
     h["events"] = [e for e in h.get("events", []) if e.get("date", "") >= cut][-600:]
     path = os.path.join(folder(), "%s.json" % _safe_id(cid))
     tmp = path + ".tmp"
@@ -310,28 +316,69 @@ def check_youtube(link, step=None):
         desc = (g.findtext("m:description", "", ns) if g is not None else "") or ""
         st = g.find("m:community/m:statistics", ns) if g is not None else None
         videos.append({"id": e.findtext("yt:videoId", "", ns), "title": e.findtext("a:title", "", ns),
-                       "published": (e.findtext("a:published", "", ns) or "")[:10], "desc": desc[:600],
+                       "published": (e.findtext("a:published", "", ns) or "")[:10], "at": e.findtext("a:published", "", ns) or "", "desc": desc[:600],
                        "views": int(st.get("views", 0)) if st is not None else 0,
                        "hashtags": _uniq(re.findall(r"(?<!\w)#[\w]{2,30}", desc))[:10], "tags": []})
-    out = {"channel": cid, "name": root.findtext("a:title", "", ns), "videos": videos[:15]}
+    out = {"channel": cid, "name": root.findtext("a:title", "", ns), "videos": videos[:15], "full": False}
     key = youtube_key()
     if key:
         try:
-            q = urllib.parse.urlencode({"part": "statistics", "id": cid, "key": key})
-            st = json.loads(_get("https://www.googleapis.com/youtube/v3/channels?" + q))["items"][0]["statistics"]
-            out.update(subscribers=int(st.get("subscriberCount", 0)), total_views=int(st.get("viewCount", 0)),
-                       video_count=int(st.get("videoCount", 0)))
-            ids = ",".join(v["id"] for v in videos[:15])
-            q = urllib.parse.urlencode({"part": "snippet,statistics", "id": ids, "key": key})
-            for it in json.loads(_get("https://www.googleapis.com/youtube/v3/videos?" + q)).get("items", []):
-                v = next((x for x in videos if x["id"] == it["id"]), None)
-                if v:
-                    v["tags"] = (it.get("snippet", {}).get("tags") or [])[:15]
-                    v["views"] = int(it.get("statistics", {}).get("viewCount", v["views"]) or 0)
-                    v["likes"] = int(it.get("statistics", {}).get("likeCount", 0) or 0)
+            out.update(_youtube_api(cid, key, step))
         except Exception as e:
             out["key_error"] = "The YouTube key didn't work (%s)." % str(e)[:80]
     return out
+
+
+YT_MAX = 200  # latest uploads read with a key: 8 small requests a day per competitor, far inside the free quota
+
+
+def _yt(path, key, **q):
+    q["key"] = key
+    return json.loads(_get("https://www.googleapis.com/youtube/v3/%s?%s" % (path, urllib.parse.urlencode(q)), 5_000_000, any_type=True))
+
+
+def _seconds(iso):
+    m = re.match(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", iso or "")
+    if not m:
+        return 0
+    d, h, mi, se = (int(x or 0) for x in m.groups())
+    return d * 86400 + h * 3600 + mi * 60 + se
+
+
+def _youtube_api(cid, key, step):
+    """The channel and its latest uploads from the official YouTube Data API (public data only)."""
+    step("Reading their YouTube numbers")
+    ch = _yt("channels", key, part="snippet,statistics,contentDetails,brandingSettings", id=cid)["items"][0]
+    st, sn = ch.get("statistics", {}), ch.get("snippet", {})
+    uploads = ch.get("contentDetails", {}).get("relatedPlaylists", {}).get("uploads", "")
+    ids, token = [], ""
+    while uploads and len(ids) < YT_MAX:
+        q = {"part": "contentDetails", "playlistId": uploads, "maxResults": 50}
+        if token:
+            q["pageToken"] = token
+        r = _yt("playlistItems", key, **q)
+        ids += [it["contentDetails"]["videoId"] for it in r.get("items", [])]
+        token = r.get("nextPageToken")
+        if not token:
+            break
+    videos = []
+    for i in range(0, len(ids[:YT_MAX]), 50):
+        for it in _yt("videos", key, part="snippet,statistics,contentDetails", id=",".join(ids[i:i + 50]), maxResults=50).get("items", []):
+            vs, vst, vc = it.get("snippet", {}), it.get("statistics", {}), it.get("contentDetails", {})
+            secs = _seconds(vc.get("duration"))
+            desc = vs.get("description") or ""
+            videos.append({"id": it["id"], "title": vs.get("title", ""), "published": (vs.get("publishedAt") or "")[:10],
+                           "at": vs.get("publishedAt") or "", "desc": desc[:600], "views": int(vst.get("viewCount", 0) or 0),
+                           "likes": int(vst.get("likeCount", 0) or 0), "comments": int(vst.get("commentCount", 0) or 0),
+                           "seconds": secs, "short": 0 < secs <= 60 or (secs <= 180 and "#short" in (desc + " " + vs.get("title", "")).lower()),
+                           "tags": (vs.get("tags") or [])[:20], "hashtags": _uniq(re.findall(r"(?<!\w)#[\w]{2,30}", desc + " " + vs.get("title", "")))[:12]})
+    videos.sort(key=lambda v: v.get("at", ""), reverse=True)
+    brand = ch.get("brandingSettings", {}).get("channel", {})
+    return {"full": True, "videos": videos, "name": sn.get("title", ""), "about": (sn.get("description") or "")[:800],
+            "country": sn.get("country", ""), "since": (sn.get("publishedAt") or "")[:10],
+            "channel_keywords": re.findall(r'"[^"]+"|\S+', brand.get("keywords") or "")[:30],
+            "subscribers": int(st.get("subscriberCount", 0) or 0) if not st.get("hiddenSubscriberCount") else None,
+            "total_views": int(st.get("viewCount", 0) or 0), "video_count": int(st.get("videoCount", 0) or 0)}
 
 
 # ── today vs last time → timeline events ──
@@ -374,7 +421,7 @@ def _diff(prev, cur, today):
                     add("cta", "New button: “%s”" % b)
     y0, y1 = (prev or {}).get("yt") or {}, cur.get("yt") or {}
     if y1 and not y1.get("error"):
-        old = {v["id"] for v in y0.get("videos", [])}
+        old = {v["id"] for v in y0.get("videos", [])} | set((y0.get("views") or {}).keys())
         if not y0:
             add("start", "Started watching their YouTube channel (%d recent videos)" % len(y1.get("videos", [])))
         else:
@@ -424,7 +471,9 @@ def ideas(c, cur, events, step=None):
     web, yt = cur.get("web") or {}, cur.get("yt") or {}
     facts = {"competitor": c["name"], "recent_changes": [e["text"] for e in events][-15:], "offers": web.get("offers", [])[:8],
              "prices": web.get("prices", [])[:10], "top_keywords": web.get("keywords", [])[:15], "headings": web.get("headings", [])[:12],
-             "youtube_titles": [v["title"] for v in yt.get("videos", [])][:8]}
+             "youtube_latest": [v["title"] for v in yt.get("videos", [])][:8],
+             "youtube_most_viewed": ["%s (%s views)" % (v["title"], v.get("views", 0)) for v in sorted(yt.get("videos", []), key=lambda v: -v.get("views", 0))[:6]],
+             "youtube_tags": [t for v in yt.get("videos", [])[:30] for t in v.get("tags", [])][:20]}
     brand = next((b for b in store.brands() if b.get("id") == c.get("brand")), None) or (store.brands() or [{}])[0]
     prompt = ("You help a small business owner react to a competitor. Their business: %s. Here is what the competitor shows "
               "publicly:\n%s\n\nGive 3 short, practical ideas the owner could act on this week (an offer, a post idea, a keyword "
@@ -476,7 +525,72 @@ def view(c):
             "total_views": yt.get("total_views"), "hashtags": [t for t, _n in tags.most_common(20)],
             "growth": [{"date": s["date"], "subs": (s.get("yt") or {}).get("subscribers"), "pages": len((s.get("web") or {}).get("pages", {})),
                         "offers": len((s.get("web") or {}).get("offers", []))} for s in snaps][-60:],
-            "ideas": h.get("ideas", []), "posts": list(reversed(posts))[:30], "has_key": bool(youtube_key())}
+            "ideas": h.get("ideas", []), "posts": list(reversed(posts))[:30], "has_key": bool(youtube_key()),
+            "yt": yt_stats(snaps), "page_list": [{"url": u, "title": p.get("title", "")} for u, p in (web.get("pages") or {}).items()]}
+
+
+def yt_stats(snaps):
+    """Everything the YouTube tab shows, worked out from the latest catalogue and the daily view counts."""
+    last = next((s.get("yt") for s in reversed(snaps) if (s.get("yt") or {}).get("videos")), None) or {}
+    vids = last.get("videos", [])
+    if not vids:
+        return {}
+    today = datetime.date.today()
+    recent = [v for v in vids if v.get("published", "") >= (today - datetime.timedelta(days=90)).isoformat()]
+    base = recent or vids[:20]
+    views = [v.get("views", 0) for v in base]
+    eng = [(v.get("likes", 0) + v.get("comments", 0)) / float(v["views"]) for v in base if v.get("views")]
+    # views gained since the day before (the latest catalogue vs the previous day's counts)
+    prev = None
+    for s in reversed(snaps[:-1]):
+        y = s.get("yt") or {}
+        if y.get("views") or y.get("videos"):
+            prev = y.get("views") or {v["id"]: v.get("views", 0) for v in y.get("videos", [])}
+            break
+    rising = []
+    if prev:
+        for v in vids:
+            if v["id"] in prev and v.get("views", 0) > prev[v["id"]]:
+                rising.append(dict(v, gained=v["views"] - prev[v["id"]]))
+        rising.sort(key=lambda v: -v["gained"])
+    # uploads per week, last 12 weeks (oldest first)
+    weeks = []
+    for w in range(11, -1, -1):
+        start = today - datetime.timedelta(days=today.weekday() + 7 * w)
+        end = start + datetime.timedelta(days=7)
+        weeks.append({"week": start.isoformat(), "n": len([v for v in vids if start.isoformat() <= v.get("published", "") < end.isoformat()])})
+    # when they post: weekday × hour on this computer's clock
+    heat = [[0] * 24 for _ in range(7)]
+    for v in vids[:120]:
+        try:
+            t = datetime.datetime.strptime(v["at"][:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=datetime.timezone.utc).astimezone()
+            heat[t.weekday()][t.hour] += 1
+        except (KeyError, ValueError):
+            pass
+    tags = collections.Counter(t.lower() for v in vids for t in v.get("tags", []) + v.get("hashtags", []))
+    top = sorted(vids, key=lambda v: -v.get("views", 0))
+    best = top[:max(5, len(top) // 5)]
+    tw = collections.Counter(w for v in best for w in set(re.findall(r"[a-z][a-z'-]{2,}", v["title"].lower())) if w not in STOP)
+    titles = [v["title"] for v in vids]
+    n = float(len(titles)) or 1
+    shorts = [v for v in vids if v.get("short")]
+    secs = sorted(v.get("seconds", 0) for v in vids if v.get("seconds"))
+    subs = [{"date": s["date"], "subs": (s.get("yt") or {}).get("subscribers"), "views": (s.get("yt") or {}).get("total_views")}
+            for s in snaps if (s.get("yt") or {}).get("total_views") is not None]
+    return {"full": bool(last.get("full")), "count": len(vids), "about": last.get("about", ""), "country": last.get("country", ""),
+            "since": last.get("since", ""), "channel_keywords": last.get("channel_keywords", []), "video_count": last.get("video_count"),
+            "avg_views": int(sum(views) / len(views)) if views else 0, "median_views": sorted(views)[len(views) // 2] if views else 0,
+            "engagement": round(100 * sum(eng) / len(eng), 2) if eng else None,
+            "top": top[:10], "rising": rising[:6], "weeks": weeks, "heat": heat,
+            "tags": tags.most_common(30), "title_words": [w for w, _k in tw.most_common(15)],
+            "titles": {"avg_len": int(sum(len(t) for t in titles) / n), "numbers": int(100 * len([t for t in titles if re.search(r"\d", t)]) / n),
+                       "questions": int(100 * len([t for t in titles if "?" in t]) / n),
+                       "emoji": int(100 * len([t for t in titles if re.search(u"[\U0001F300-\U0001FAFF\u2600-\u27BF]", t)]) / n),
+                       "caps": int(100 * len([t for t in titles if re.search(r"\b[A-Z]{3,}\b", t)]) / n)},
+            "shorts_share": int(100 * len(shorts) / n), "median_len": secs[len(secs) // 2] if secs else 0,
+            "shorts_avg": int(sum(v.get("views", 0) for v in shorts) / len(shorts)) if shorts else 0,
+            "long_avg": int(sum(v.get("views", 0) for v in vids if not v.get("short")) / max(1, len(vids) - len(shorts))),
+            "growth": subs[-60:]}
 
 
 def summary():
@@ -564,6 +678,13 @@ def report_text(cids=None):
             lines += ["", "### Hashtags and tags", " ".join(v["hashtags"])]
         if v["videos"]:
             lines += ["", "### Latest videos"] + ["- %s · %s (%s views)" % (x["published"], x["title"], "{:,}".format(x.get("views", 0))) for x in v["videos"][:10]]
+        y = v.get("yt") or {}
+        if y:
+            lines += ["", "### YouTube insights", "Average views (last 90 days): {:,}".format(y["avg_views"]),
+                      "Engagement (likes + comments ÷ views): %s%%" % (y["engagement"] if y["engagement"] is not None else "n/a"),
+                      "Shorts: %d%% of uploads · Shorts average {:,} views · long videos average {:,} views".format(y["shorts_avg"], y["long_avg"]) % y["shorts_share"],
+                      "Words in their best titles: " + ", ".join(y["title_words"][:10])]
+            lines += ["Most viewed:"] + ["- %s ({:,} views)".format(x.get("views", 0)) % x["title"] for x in y["top"][:5]]
         if v["ideas"]:
             lines += ["", "### Ideas for you (suggestions)"] + ["- " + i for i in v["ideas"]]
         parts.append("\n".join(lines))
@@ -588,7 +709,7 @@ def export(cids, brand_id=""):
     kw = wb.create_sheet("Keywords")
     kw.append(["Competitor", "Word", "Rank"])
     vid = wb.create_sheet("Videos")
-    vid.append(["Competitor", "Published", "Title", "Views", "Hashtags and tags", "Link"])
+    vid.append(["Competitor", "Published", "Title", "Views", "Likes", "Comments", "Engagement %", "Length (s)", "Short", "Hashtags and tags", "Link"])
     of = wb.create_sheet("Offers")
     of.append(["Competitor", "Offer", "Seen"])
     for c in competitors():
@@ -601,7 +722,10 @@ def export(cids, brand_id=""):
         for i, w in enumerate(v["keywords"], 1):
             kw.append([c["name"], w, i])
         for x in v["videos"]:
-            vid.append([c["name"], x["published"], x["title"], x.get("views", 0), " ".join(x.get("hashtags", []) + x.get("tags", [])),
+            vw = x.get("views", 0)
+            vid.append([c["name"], x["published"], x["title"], vw, x.get("likes", ""), x.get("comments", ""),
+                        round(100.0 * (x.get("likes", 0) + x.get("comments", 0)) / vw, 2) if vw and "likes" in x else "",
+                        x.get("seconds", ""), "yes" if x.get("short") else "", " ".join(x.get("hashtags", []) + x.get("tags", [])),
                         "https://www.youtube.com/watch?v=" + x["id"]])
         for o in v["offers"]:
             of.append([c["name"], o, v["checked"]])
