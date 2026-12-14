@@ -43,7 +43,7 @@ class DepartmentTests(unittest.TestCase):
 
     def test_starter_departments(self):
         deps = {d["id"]: d for d in store.departments()}
-        self.assertEqual(list(deps), ["content", "marketing", "notes", "management"])
+        self.assertEqual(list(deps), ["content", "marketing", "management"])
         self.assertEqual(deps["content"]["members"], ["researcher", "writer", "creative", "editor"])
         video = deps["content"]["teams"][0]
         self.assertEqual(video["output"], "video")
@@ -78,26 +78,31 @@ class DepartmentTests(unittest.TestCase):
                 return json.dumps({"tool": "sheet_add_rows", "args": {"file": "Leads.xlsx", "tab": "Leads",
                                    "columns": ["Business", "Website", "Email"], "rows": [["Blue Gym", "bluegym.ae", "hi@bluegym.ae"]],
                                    "unique_by": "Website"}} if first else {"tool": "finish", "args": {"summary": "1 lead"}})
-            if "email writer" in prompt:
-                seen["handoff"] = "WORK HANDED TO YOU BY Aiko" in prompt
-                if first:
-                    return json.dumps({"tool": "read_file", "args": {"name": "Leads.xlsx"}})
-                seen["read_leads"] = "bluegym.ae" in prompt
-                return json.dumps({"tool": "finish", "args": {"summary": "1 draft"}})
             return json.dumps({"tool": "finish", "args": {"summary": "ok"}})
 
         hire._think = think
+        from core import llm, outreach  # Mateo (outreach desk) writes from Aiko's sheet with the model
+        old_chat, old_fetch = llm.chat, tools.fetch_text
+        llm.chat = lambda *a, **k: {"subject": "Hi", "subject_b": "Hello", "body": "Body", "follow1": "F1", "follow2": "F2", "hook": ""}
+        tools.fetch_text = lambda *a, **k: ""
+        d = outreach.load()
+        d["settings"]["offer"] = "Gym websites"  # Mateo writes only once he knows what we offer
+        outreach.save(d)
         step = lambda s: None
         step.job = {"steps": [], "partial": []}
-        res = agent.run_department(step, "marketing", "lead-outreach", "gyms in Sharjah")
+        try:
+            res = agent.run_department(step, "marketing", "lead-outreach", "gyms in Sharjah")
+        finally:
+            llm.chat, tools.fetch_text = old_chat, old_fetch
         self.assertEqual([r["name"] for r in res], ["Aiko", "Mateo"])
         self.assertTrue(all(r["status"] == "done" for r in res))
+        self.assertEqual(seen, {"team_rules": True})
         try:
             import openpyxl  # noqa: F401  (the office installs it on first use; without it the sheet can't be read back)
-            want = {"team_rules": True, "handoff": True, "read_leads": True}
+            lead = outreach.load()["leads"].get("hi@bluegym.ae")
+            self.assertTrue(lead and lead["stage"] == "draft")  # Aiko's lead reached Mateo's desk, email written
         except ImportError:
-            want = dict(seen, team_rules=True, handoff=True)
-        self.assertEqual(seen, want)
+            pass
         folder = os.path.dirname(res[0]["path"])
         self.assertTrue(folder.startswith(os.path.join(store.STUDIO_DIR, "Marketing", "Leads to emails")))
 
@@ -128,6 +133,20 @@ class DepartmentTests(unittest.TestCase):
     def test_unknown_team(self):
         with self.assertRaises(RuntimeError):
             agent.run_department(lambda s: None, "marketing", "nope")
+
+
+class ReadyHiresTest(unittest.TestCase):
+    def test_ready_hires_are_not_in_a_new_office(self):
+        from core import store
+        starters = {b["id"] for b in store.DEFAULT_BOTS}
+        self.assertEqual(len(starters), 8)
+        for h in store.READY_HIRES:
+            if h["id"] != "spy":  # Zane starts in new offices and is on the shelf for offices made before him
+                self.assertNotIn(h["id"], starters)
+            self.assertTrue(h["name"] and h["role"] and h["task"])
+        members = {m for d in store.DEFAULT_DEPARTMENTS for m in d["members"]}
+        steps = {s for d in store.DEFAULT_DEPARTMENTS for t in d["teams"] for s in t["steps"]}
+        self.assertTrue((members | steps) <= starters)
 
 
 if __name__ == "__main__":

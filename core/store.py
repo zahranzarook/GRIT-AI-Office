@@ -243,30 +243,19 @@ DEFAULT_DEPARTMENTS = [
      ]},
     {"id": "marketing", "name": "Marketing", "emoji": "📣", "color": "#5d8573", "brand": "my-business",
      "instructions": "We find businesses that could use what we sell and reach out with short, personal, honest emails.",
-     "members": ["data", "inbox"],
+     "members": ["data", "inbox", "spy"],
      "teams": [
          {"id": "lead-outreach", "name": "Leads to emails", "output": "files", "schedule": dict(WEEKDAYS_9),
           "steps": ["data", "inbox"],
           "instructions": "Find 10 new businesses in our area that could use what we sell, with a public email address, "
                           "then write a personal email to each one. Save the emails as drafts; don't send anything."},
      ]},
-    {"id": "notes", "name": "Notes & Admin", "emoji": "🗂️", "color": "#b0705f", "brand": "",
-     "instructions": "Keep the owner organised: clear notes, plans and replies.",
-     "members": ["planner", "support"],
-     "teams": [
-         {"id": "tidy-notes", "name": "Tidy my notes", "output": "files", "schedule": dict(WEEKDAYS_9),
-          "steps": ["planner"],
-          "instructions": "Turn the notes I give you into clean notes with a summary, decisions and action items."},
-         {"id": "customer-replies", "name": "Customer replies", "output": "files", "schedule": dict(WEEKDAYS_9),
-          "steps": ["support", "manager"],
-          "instructions": "Draft friendly, accurate replies to the customer messages I give you, then review them."},
-     ]},
     {"id": "management", "name": "Management", "emoji": "👔", "color": "#a26a5f", "brand": "",
      "instructions": "Keep the whole office on track.",
      "members": ["manager"],
      "teams": [
-         {"id": "team-check", "name": "Daily team check", "output": "files", "schedule": dict(WEEKDAYS_9),
-          "steps": ["manager"], "instructions": "Check what every department got done, what's stuck and what comes next."},
+         {"id": "team-check", "name": "Daily brief", "output": "files", "schedule": dict(WEEKDAYS_9, time="18:00"),
+          "steps": ["manager"], "instructions": "Write the daily brief: what every department got done, what's stuck and what comes next."},
      ]},
 ]
 
@@ -355,48 +344,16 @@ DEFAULT_BOTS = [
         }
     },
     {
-        "id": "planner",
-        "name": "Amara",
-        "title": "NOTE TAKER",
-        "emoji": "📝",
-        "color": "#b0705f",
-        "tool": "agent",
-        "avatar": "f-pony",
-        "brand": "",
-        "role": "You are Amara, the team's note taker. You turn rough notes, meeting notes and voice-note text into clean, organised notes: a short summary, the decisions made, and action items with who and by when. You also turn goals into simple plans. Save each set of notes as a Word document in your work folder.",
-        "task": "Turn the notes you're given into clean, organised notes with action items, saved as a Word document.",
-        "next": "",
-        "schedule": {
-            "enabled": False,
-            "time": "09:00",
-            "days": [
-                0,
-                1,
-                2,
-                3,
-                4
-            ]
-        },
-        "outputs": {
-            "excel": False,
-            "word": True,
-            "numbers": False,
-            "pages": False
-        },
-        "description": "Turn the notes you're given into clean, organised notes with action items, saved as a Word document.",
-        "max_steps": 25
-    },
-    {
         "id": "inbox",
         "name": "Mateo",
-        "title": "EMAIL WRITER",
+        "title": "OUTREACH",
         "emoji": "✉️",
         "color": "#5d8573",
-        "tool": "agent",
+        "tool": "outreach",
         "avatar": "m-glasses",
         "brand": "",
-        "role": "You are Mateo, the team's marketing email writer. Open Leads.xlsx in your work folder and, for every lead with an email address that isn't in Outreach.xlsx yet, write one short, personal email: mention something specific about their business, say clearly how we can help, end with one simple question. Save them in Outreach.xlsx (tab Emails; columns: Business, Contact name, Email, Subject, Email text, Status) with Email as the unique column and Status \"Draft, not sent\". You write the emails; you never send them.",
-        "task": "Write a personal outreach email for each new lead in Leads.xlsx and save them in Outreach.xlsx.",
+        "role": "You are Mateo, the team's outreach specialist. For every lead with an email address you read their public website, then write a short, personal email that mentions something real about their business, says plainly how we can help and ends with one simple question, plus two polite follow-ups. You never send anything: the owner sends from his own mail app.",
+        "task": "Write personal emails and follow-ups for new leads, and spot replies.",
         "next": "",
         "schedule": {
             "enabled": False,
@@ -499,6 +456,68 @@ DEFAULT_BOTS = [
         }
     },
     {
+        "id": "spy",
+        "name": "Zane",
+        "title": "COMPETITOR SPY",
+        "emoji": "🔍",
+        "color": "#7b5c3c",
+        "tool": "spy",
+        "avatar": "m-spy",
+        "brand": "",
+        "role": "You are Zane, the team's competitor spy. Every day you read each competitor's website and YouTube channel and report what changed: new pages, offers, prices, keywords, videos and hashtags. You never log in anywhere and only report what is public.",
+        "task": "Check every competitor and report what changed.",
+        "next": "",
+        "schedule": {
+            "enabled": False,
+            "time": "09:00",
+            "days": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
+            ]
+        }
+    }
+]
+
+# Ready-made hires: not in a new office, the owner adds one from New hire with a click
+READY_HIRES = [
+    {
+        "id": "planner",
+        "name": "Amara",
+        "title": "NOTE TAKER",
+        "emoji": "📝",
+        "color": "#b0705f",
+        "tool": "agent",
+        "avatar": "f-pony",
+        "brand": "",
+        "role": "You are Amara, the team's note taker. You turn rough notes, meeting notes and voice-note text into clean, organised notes: a short summary, the decisions made, and action items with who and by when. You also turn goals into simple plans. Save each set of notes as a Word document in your work folder.",
+        "task": "Turn the notes you're given into clean, organised notes with action items, saved as a Word document.",
+        "next": "",
+        "schedule": {
+            "enabled": False,
+            "time": "09:00",
+            "days": [
+                0,
+                1,
+                2,
+                3,
+                4
+            ]
+        },
+        "outputs": {
+            "excel": False,
+            "word": True,
+            "numbers": False,
+            "pages": False
+        },
+        "description": "Turn the notes you're given into clean, organised notes with action items, saved as a Word document.",
+        "max_steps": 25
+    },
+    {
         "id": "support",
         "name": "Kofi",
         "title": "CUSTOMER SUPPORT",
@@ -529,8 +548,67 @@ DEFAULT_BOTS = [
         },
         "description": "Draft the customer replies or FAQ the request needs and save them as a Word document.",
         "max_steps": 25
+    },
+    {
+        "id": "quotes",
+        "name": "Nadia",
+        "title": "QUOTES & PROPOSALS",
+        "emoji": "🧾",
+        "color": "#5f7fa6",
+        "tool": "agent",
+        "avatar": "f-bun",
+        "brand": "",
+        "role": "You are Nadia, the team's quotes and proposals writer. From a client's request and the owner's prices and terms (in the brand's rules or the request itself), you write a clear, professional quote or proposal: the client's need in a sentence, what's included, the price lines and total, timing, and terms. Never invent prices: if a price isn't given, leave a clear [price] gap for the owner. Save it as a Word document for the owner to check before sending.",
+        "task": "Write a quote or proposal for the client request you're given, saved as a Word document.",
+        "next": "",
+        "schedule": {
+            "enabled": False,
+            "time": "09:00",
+            "days": [
+                0,
+                1,
+                2,
+                3,
+                4
+            ]
+        },
+        "outputs": {
+            "excel": False,
+            "word": True,
+            "numbers": False,
+            "pages": False
+        },
+        "description": "Write a quote or proposal for the client request you're given, saved as a Word document.",
+        "max_steps": 25
+    },
+    {
+        "id": "spy",
+        "name": "Zane",
+        "title": "COMPETITOR SPY",
+        "emoji": "🔍",
+        "color": "#7b5c3c",
+        "tool": "spy",
+        "avatar": "m-spy",
+        "brand": "",
+        "role": "You are Zane, the team's competitor spy. Every day you read each competitor's website and YouTube channel and report what changed: new pages, offers, prices, keywords, videos and hashtags. You never log in anywhere and only report what is public.",
+        "task": "Check every competitor and report what changed.",
+        "next": "",
+        "schedule": {
+            "enabled": False,
+            "time": "09:00",
+            "days": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
+            ]
+        }
     }
 ]
+
 
 SECRET_SETTINGS = ("unsplash_key", "pixabay_key", "pexels_key")  # kept in the Keychain / Credential Manager, never the database
 SECRET_MASK = "••••••••"
@@ -667,8 +745,19 @@ def _seeded(kind, defaults, read, write):
     return items
 
 
+MATEO_OLD_ROLE = "You are Mateo, the team's marketing email writer. Open Leads.xlsx in your work folder and, for every lead with an email address that isn't in Outreach.xlsx yet, write one short, personal email: mention something specific about their business, say clearly how we can help, end with one simple question. Save them in Outreach.xlsx (tab Emails; columns: Business, Contact name, Email, Subject, Email text, Status) with Email as the unique column and Status \"Draft, not sent\". You write the emails; you never send them."
+
+
 def bots():
-    return _seeded("agents", DEFAULT_BOTS, db.agents, db.save_agents)
+    items = _seeded("agents", DEFAULT_BOTS, db.agents, db.save_agents)
+    if not db.get_setting("_upgraded_mateo", False):  # offices made before his outreach desk: upgrade Mateo if untouched
+        new = next((b for b in DEFAULT_BOTS if b["id"] == "inbox"), None)
+        for b in items:
+            if b.get("id") == "inbox" and b.get("tool") == "agent" and (b.get("role") or "").strip() == MATEO_OLD_ROLE and new:
+                b.update(tool="outreach", role=new["role"], task=new["task"], title=new["title"])
+                db.save_agents(items)
+        db.set_settings({"_upgraded_mateo": True})
+    return items
 
 
 def save_bots(items):

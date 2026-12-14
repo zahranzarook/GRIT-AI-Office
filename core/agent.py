@@ -569,6 +569,20 @@ def run_bot(bot, given_input, step):
         if team and team.get("step", 0) > 0:  # work passed on by a teammate, not a new request from the owner
             bot = dict(bot, _handoff=team.get("prev", "your teammate"))
         return hire.run(bot, given_input, sub)
+    if tool == "outreach":  # Mateo: leads in, personal emails written, replies spotted (nothing is sent)
+        from . import outreach
+        team = chain("team")
+        note = "" if team and team.get("step", 0) > 0 else re.sub(r"(?im)^\s*brand\s*:.*$", "", given_input or "").strip()  # the owner's own words, not a teammate's report
+        if team and team.get("instructions"):
+            note = (note + "\n" + team["instructions"]).strip()
+        return {"output": outreach.run(sub, note), "notes": "", "path": outreach.export_excel()}
+    if tool == "spy":  # Zane: today's round of competitor websites and YouTube channels
+        from . import spy
+        if not spy.competitors():
+            return {"output": "No competitors added yet. Open Zane's dashboard and add their website or YouTube channel.", "notes": ""}
+        events = spy.run_all(sub)
+        head = ("%d new thing%s spotted today." % (len(events), "" if len(events) == 1 else "s")) if events else "Nothing new today."
+        return {"output": head + "\n\n" + spy.report_text(), "notes": ""}
     if tool == "research":
         topic = task if not given_input else (task + ": " + given_input[:300] if task else given_input[:300])
         if len(topic) > 120:  # a team's plain-English brief: search for its subject, not the whole paragraph
@@ -1247,7 +1261,11 @@ def manage(bot, given_input, sub):
         if video_script and not video.voiceover_section(draft):  # the review broke the script's shape: keep the original
             draft = given_input
         return {"notes": "👔 %s's review\n" % bot["name"] + notes, "output": draft}
-    sub("Checking on everyone")
+    from . import brief
+    return brief.make(sub)  # the daily brief: facts from the office's records, saved as a Word document
+
+
+def _old_team_check(bot, sub):
     team = []
     for b in store.bots():
         if b["id"] == bot["id"]:

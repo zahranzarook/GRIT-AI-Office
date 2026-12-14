@@ -19,6 +19,8 @@ const JOBS = {
   email: { label: "Email summary", hint: "Reads your inbox (read-only)", icon: "📬" },
   video: { label: "Make video", hint: "Episode folder → finished MP4 (Matte, Bold captions, Playful shapes or Free)", icon: "🎬" },
   chat: { label: "Think", hint: "Any custom job using your local AI model", icon: "🧠" },
+  outreach: { label: "Outreach desk", hint: "Personal emails to leads, follow-ups and replies; you send them yourself", icon: "✉️" },
+  spy: { label: "Competitor spy", hint: "Watches competitors' websites and YouTube every day; opens a dashboard", icon: "🔍" },
 };
 const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
@@ -131,7 +133,7 @@ $$(".tabs button").forEach(b => b.onclick = () => {
   if (b.dataset.view !== "talk") load();
   if (b.dataset.view === "rules") loadRules();
 });
-function openSheet(html) { $("#sheetBody").innerHTML = html; $("#sheet").classList.add("on"); $("#scrim").classList.add("on"); $("#sheet").scrollTop = 0; }
+function openSheet(html) { $("#sheet").classList.remove("spy-wide"); $("#sheetBody").innerHTML = html; $("#sheet").classList.add("on"); $("#scrim").classList.add("on"); $("#sheet").scrollTop = 0; }
 function closeSheet() { $("#sheet").classList.remove("on"); $("#scrim").classList.remove("on"); }
 $("#scrim").onclick = closeSheet;
 document.addEventListener("keydown", e => {
@@ -702,7 +704,13 @@ function newHire(text = "") {
     <h2>New hire</h2><div class="sub">Describe the job like you'd brief a new employee. Your assistant designs the bot; you review it and press Hire.</div>
     <div class="field"><label>What should they do?</label><textarea id="hDesc" rows="5" placeholder="e.g. Every week, find … and put it in an Excel sheet …">${esc(text)}</textarea></div>
     <div class="field"><label>Ideas</label><div class="hire-ideas">${ideas.map(i => `<button class="chip">${esc(i)}</button>`).join("")}</div></div>
-    <div class="sheet-actions"><button class="pill-btn" id="hManual">Set up manually</button><button class="pill-btn accent" id="hGo">✨ Design this hire</button></div>`);
+    <div class="sheet-actions"><button class="pill-btn" id="hManual">Set up manually</button><button class="pill-btn accent" id="hGo">✨ Design this hire</button></div>
+    ${(S.ready_hires || []).length ? `<div class="field ready-hires"><label>Or add a ready-made hire</label>
+      ${S.ready_hires.map(h => { const has = S.bots.some(x => x.id === h.id); return `<div class="rh">
+        <span class="rh-ico" style="background:${esc(h.color)}22">${esc(h.emoji)}</span>
+        <span class="rh-txt"><b>${esc(h.name)} · ${esc((h.title || "").toLowerCase().replace(/(^|[\s&])\w/g, m => m.toUpperCase()))}</b><small>${esc((BOT_ABOUT[h.id] || [botAbout(h).about])[0])}</small></span>
+        <button class="pill-btn" data-rh="${esc(h.id)}" ${has ? "disabled" : ""}>${has ? "In your office" : "Add"}</button></div>`; }).join("")}</div>` : ""}`);
+  $$("[data-rh]").forEach(x => x.onclick = () => editBot(null, JSON.parse(JSON.stringify(S.ready_hires.find(h => h.id === x.dataset.rh)))));
   $$(".hire-ideas .chip").forEach(c => c.onclick = () => { $("#hDesc").value = c.textContent; $("#hDesc").focus(); });
   $("#hManual").onclick = () => editBot(null);
   $("#hGo").onclick = async () => {
@@ -784,11 +792,13 @@ const BOT_ABOUT = {
   researcher: ["Searches the web, reads the best sources and sums up the key facts, numbers and links.", "A clear summary with the facts and source links, saved as a file.", "Find the latest prices for sourdough classes in Dubai"],
   writer: ["Writes posts, articles and video scripts in your brand's voice, from a topic or from research.", "A ready-to-post draft, saved as a file.", "Write a 40-second Reel script on 3 ways to keep bread fresh"],
   planner: ["Turns rough notes, meeting notes and voice-note text into clean notes: summary, decisions and action items.", "Tidy notes saved as a Word document.", "Paste your rough notes here…"],
-  inbox: ["Writes a separate, personal outreach email for each lead in your leads sheet.", "Email drafts saved in your folder (nothing is sent).", "Write outreach emails to the new leads offering a free tasting"],
+  inbox: ["Reads each lead's website and writes them a personal email with two follow-ups, then tracks who you've emailed, who's due a follow-up and who replied.", "An outreach desk: every lead's email, ready to send from your own mail app (nothing is sent for you).", "Write to the new leads offering a free tasting"],
   data: ["Finds businesses that match your target from public web pages and adds them to a leads spreadsheet.", "An Excel sheet of leads with website, phone, email and area.", "Find 20 cafés in Sharjah that don't have a website"],
   creative: ["Turns an approved script into a full video brief: what's said and shown in every scene, plus captions.", "A Word video brief, ready for the video editor.", "Make a video brief from this script: …"],
   editor: ["Makes a finished video from a description, a script, or a folder of your pictures and clips.", "A finished video file in the brand's folder.", "Make a 30-second video about our new cinnamon rolls"],
   support: ["Drafts friendly, accurate replies and FAQs to customer messages, from your own documents and notes.", "Reply drafts saved as a Word document.", "Reply to this customer asking about delivery times: …"],
+  quotes: ["Turns a client's request into a clear quote or proposal with what's included, prices, timing and terms. Leaves a gap where a price isn't known.", "A quote or proposal saved as a Word document, for you to check before sending.", "Quote for a café that wants a 5-page website with online menu, by March"],
+  spy: ["Watches your competitors' websites and YouTube channels every day: new offers, prices, pages, keywords, videos and hashtags, with ideas for you.", "A live dashboard for each competitor, with Word and Excel exports.", "Add a competitor's website and YouTube channel"],
 };
 function botAbout(b) {
   const a = BOT_ABOUT[b.id];
@@ -797,6 +807,8 @@ function botAbout(b) {
   return { about: role || "Does the job described in their settings.", out: "Their result, saved in their work folder.", ex: (b.task || "").slice(0, 90) || "Describe the job…" };
 }
 async function runBotSheet(id, preset = "", solo = false) {
+  if ((botById(id) || {}).tool === "spy" && !preset && window.Spy) return Spy.open();  // Zane opens his dashboard
+  if ((botById(id) || {}).tool === "outreach" && !preset && window.Outreach) return Outreach.open();  // so does Mateo
   const b = botById(id), A = botAbout(b);
   openSheet(`<h2>${esc(b.emoji)} ${esc(b.name)}${b.title ? ` <span class="tag">${esc(b.title.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()))}</span>` : ""}</h2>
     <div class="bot-about"><p>${esc(A.about)}</p><p class="hint"><b>You get:</b> ${esc(A.out)}</p></div>
@@ -1495,6 +1507,7 @@ const AVATARS = {
   "m-boss":    { name: "The boss",   skin: "#c49a78", hair: "#1f1915", style: "slick",  extra: "stubble", wear: "suit",     pants: "#222227" },
   "m-curly":   { name: "Creator",    skin: "#a97c5b", hair: "#151210", style: "curly",  extra: "",        wear: "hoodie",   pants: "#3a4a63" },
   "m-beard":   { name: "Senior",     skin: "#d4ad8b", hair: "#3b2c22", style: "bald",   extra: "beard",   wear: "cardigan", pants: "#7d6f57" },
+  "m-spy":     { name: "Detective",  skin: "#c9a07c", hair: "#2a1f17", style: "detective", extra: "magnifier", wear: "trench", pants: "#3a3129" },
   "m-beanie":  { name: "Editor",     skin: "#8f6548", hair: "#2b2b30", style: "beanie", extra: "phones",  wear: "tee",      pants: "#2a2a2e" },
   "m-glasses": { name: "Analyst",    skin: "#b98d6c", hair: "#4a3426", style: "neat",   extra: "glasses", wear: "shirt",    pants: "#33363d" },
   "f-long":    { name: "Long hair",  skin: "#d9b090", hair: "#2a1d16", style: "long",   extra: "lips",    wear: "blouse",   pants: "#2b2a33" },

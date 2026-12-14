@@ -77,6 +77,7 @@ def _vault_entries():
     out = [(a.get("user", ""), tools.KEYCHAIN_SERVICE) for a in s.get("email_accounts") or [] if a.get("user")]
     out += [(gemini.ACCOUNT, gemini.SERVICE), (groq.ACCOUNT, groq.SERVICE)]
     out += [(k, STOCK_SERVICE) for k in store.SECRET_SETTINGS]
+    out.append(("youtube_key", STOCK_SERVICE))  # Zane's YouTube key
     return out
 
 

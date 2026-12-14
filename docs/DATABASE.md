@@ -30,4 +30,4 @@ File: `data/office.db` (SQLite, part of Python). Code: `core/db.py`.
 ## Rules
 - Write through `db.transaction()` (or the helpers) so multi-step changes are atomic.
 - Never store API keys or passwords in the database; they belong in the OS credential store.
-- First start seeds the 9 starter agents once (`_seeded_agents`); if the owner deletes them all, they stay deleted.
+- First start seeds the 7 starter agents once (Amara, Kofi and others are ready-made hires in New hire, `store.READY_HIRES`) (`_seeded_agents`); if the owner deletes them all, they stay deleted.
