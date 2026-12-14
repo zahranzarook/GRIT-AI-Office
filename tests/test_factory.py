@@ -25,6 +25,7 @@ class FactoryTest(unittest.TestCase):
         for k in ("data", "brands", "accounts", "files", "model", "has_key"):
             self.assertIn(k, p)
 
+    @unittest.skipIf(not factory.__file__.endswith(".py"), "reads the source")
     def test_reset_never_touches_the_licence(self):
         import inspect
         src = inspect.getsource(factory)
