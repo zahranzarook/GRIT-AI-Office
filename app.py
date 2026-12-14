@@ -50,6 +50,7 @@ def public_state():
                           "defaults": dict(formats.clean_settings(i, {}), **dict(zip(("bg", "ink", "accent"), formats.PALETTE.get(i, ()))))
                           if i in formats.FORMATS else {}} for i, n, d, w in store.VIDEO_STYLES],
         "style_categories": formats.CATEGORIES,
+        "ready_hires": store.READY_HIRES,
         "history": agent.STATE["history"][-30:],
         "meeting": agent.MEETING[-30:],
         "office": agent.office_status(),

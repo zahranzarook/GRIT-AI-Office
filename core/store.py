@@ -250,17 +250,6 @@ DEFAULT_DEPARTMENTS = [
           "instructions": "Find 10 new businesses in our area that could use what we sell, with a public email address, "
                           "then write a personal email to each one. Save the emails as drafts; don't send anything."},
      ]},
-    {"id": "notes", "name": "Notes & Admin", "emoji": "🗂️", "color": "#b0705f", "brand": "",
-     "instructions": "Keep the owner organised: clear notes, plans and replies.",
-     "members": ["planner", "support"],
-     "teams": [
-         {"id": "tidy-notes", "name": "Tidy my notes", "output": "files", "schedule": dict(WEEKDAYS_9),
-          "steps": ["planner"],
-          "instructions": "Turn the notes I give you into clean notes with a summary, decisions and action items."},
-         {"id": "customer-replies", "name": "Customer replies", "output": "files", "schedule": dict(WEEKDAYS_9),
-          "steps": ["support", "manager"],
-          "instructions": "Draft friendly, accurate replies to the customer messages I give you, then review them."},
-     ]},
     {"id": "management", "name": "Management", "emoji": "👔", "color": "#a26a5f", "brand": "",
      "instructions": "Keep the whole office on track.",
      "members": ["manager"],
@@ -353,38 +342,6 @@ DEFAULT_BOTS = [
                 4
             ]
         }
-    },
-    {
-        "id": "planner",
-        "name": "Amara",
-        "title": "NOTE TAKER",
-        "emoji": "📝",
-        "color": "#b0705f",
-        "tool": "agent",
-        "avatar": "f-pony",
-        "brand": "",
-        "role": "You are Amara, the team's note taker. You turn rough notes, meeting notes and voice-note text into clean, organised notes: a short summary, the decisions made, and action items with who and by when. You also turn goals into simple plans. Save each set of notes as a Word document in your work folder.",
-        "task": "Turn the notes you're given into clean, organised notes with action items, saved as a Word document.",
-        "next": "",
-        "schedule": {
-            "enabled": False,
-            "time": "09:00",
-            "days": [
-                0,
-                1,
-                2,
-                3,
-                4
-            ]
-        },
-        "outputs": {
-            "excel": False,
-            "word": True,
-            "numbers": False,
-            "pages": False
-        },
-        "description": "Turn the notes you're given into clean, organised notes with action items, saved as a Word document.",
-        "max_steps": 25
     },
     {
         "id": "inbox",
@@ -498,6 +455,42 @@ DEFAULT_BOTS = [
             ]
         }
     },
+]
+
+# Ready-made hires: not in a new office, the owner adds one from New hire with a click
+READY_HIRES = [
+    {
+        "id": "planner",
+        "name": "Amara",
+        "title": "NOTE TAKER",
+        "emoji": "📝",
+        "color": "#b0705f",
+        "tool": "agent",
+        "avatar": "f-pony",
+        "brand": "",
+        "role": "You are Amara, the team's note taker. You turn rough notes, meeting notes and voice-note text into clean, organised notes: a short summary, the decisions made, and action items with who and by when. You also turn goals into simple plans. Save each set of notes as a Word document in your work folder.",
+        "task": "Turn the notes you're given into clean, organised notes with action items, saved as a Word document.",
+        "next": "",
+        "schedule": {
+            "enabled": False,
+            "time": "09:00",
+            "days": [
+                0,
+                1,
+                2,
+                3,
+                4
+            ]
+        },
+        "outputs": {
+            "excel": False,
+            "word": True,
+            "numbers": False,
+            "pages": False
+        },
+        "description": "Turn the notes you're given into clean, organised notes with action items, saved as a Word document.",
+        "max_steps": 25
+    },
     {
         "id": "support",
         "name": "Kofi",
@@ -529,8 +522,69 @@ DEFAULT_BOTS = [
         },
         "description": "Draft the customer replies or FAQ the request needs and save them as a Word document.",
         "max_steps": 25
+    },
+    {
+        "id": "quotes",
+        "name": "Nadia",
+        "title": "QUOTES & PROPOSALS",
+        "emoji": "🧾",
+        "color": "#5f7fa6",
+        "tool": "agent",
+        "avatar": "f-bun",
+        "brand": "",
+        "role": "You are Nadia, the team's quotes and proposals writer. From a client's request and the owner's prices and terms (in the brand's rules or the request itself), you write a clear, professional quote or proposal: the client's need in a sentence, what's included, the price lines and total, timing, and terms. Never invent prices: if a price isn't given, leave a clear [price] gap for the owner. Save it as a Word document for the owner to check before sending.",
+        "task": "Write a quote or proposal for the client request you're given, saved as a Word document.",
+        "next": "",
+        "schedule": {
+            "enabled": False,
+            "time": "09:00",
+            "days": [
+                0,
+                1,
+                2,
+                3,
+                4
+            ]
+        },
+        "outputs": {
+            "excel": False,
+            "word": True,
+            "numbers": False,
+            "pages": False
+        },
+        "description": "Write a quote or proposal for the client request you're given, saved as a Word document.",
+        "max_steps": 25
+    },
+    {
+        "id": "competitors",
+        "name": "Ravi",
+        "title": "COMPETITOR WATCH",
+        "emoji": "🔭",
+        "color": "#8a7a4f",
+        "tool": "agent",
+        "avatar": "m-beard",
+        "brand": "",
+        "role": "You are Ravi, the team's competitor watcher. You visit the competitor websites the owner lists, note their services, prices, offers and anything new since the last check (your notes file remembers), and write a one-page summary with what changed and one or two ideas the owner could act on. Only report what the pages actually say.",
+        "task": "Check the competitor websites you're given and write a one-page summary of what's new, saved as a Word document.",
+        "next": "",
+        "schedule": {
+            "enabled": False,
+            "time": "09:00",
+            "days": [
+                0
+            ]
+        },
+        "outputs": {
+            "excel": False,
+            "word": True,
+            "numbers": False,
+            "pages": False
+        },
+        "description": "Check the competitor websites you're given and write a one-page summary of what's new, saved as a Word document.",
+        "max_steps": 30
     }
 ]
+
 
 SECRET_SETTINGS = ("unsplash_key", "pixabay_key", "pexels_key")  # kept in the Keychain / Credential Manager, never the database
 SECRET_MASK = "••••••••"

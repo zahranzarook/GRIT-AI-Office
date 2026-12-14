@@ -20,7 +20,7 @@ _Audit of the product copy (~/Desktop/GRIT AI Office), 10 Dec 2026. Updated at t
 | Video | Remotion video engine, still pointing at the original owner's project folder | `core/video.py` and style planners |
 
 ### Works and must be kept
-Chat assistant (text and voice), the 9 starter agents, New hire, research → write → review chains, team meetings, Word export, Excel via New hire, read-only email summaries, daily schedules with restart resume, standing rules, 3D office with live agent states, themes, Stop buttons that kill running work.
+Chat assistant (text and voice), the 7 starter agents, New hire (with ready-made hires), research → write → review chains, team meetings, Word export, Excel via New hire, read-only email summaries, daily schedules with restart resume, standing rules, 3D office with live agent states, themes, Stop buttons that kill running work.
 
 ## 2. Limitations and security findings
 

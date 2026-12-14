@@ -97,9 +97,9 @@ class DatabaseTests(TempData):
 
 
 class StoreTests(TempData):
-    def test_first_start_seeds_nine_starter_agents(self):
+    def test_first_start_seeds_seven_starter_agents(self):
         names = [b["name"] for b in store.bots()]
-        self.assertEqual(len(names), 9)
+        self.assertEqual(len(names), 7)
         self.assertEqual(names[:3], ["James", "Roohi", "Xi Chen"])
 
     def test_removing_every_agent_is_respected(self):
@@ -114,7 +114,7 @@ class StoreTests(TempData):
         store.save_bots(bots)
         again = store.bots()
         self.assertEqual(again[-1]["name"], "Jim")
-        self.assertEqual(len(again), 9)
+        self.assertEqual(len(again), 7)
 
     def test_unknown_settings_are_ignored(self):
         store.save_settings({"office_name": "Nova Studio", "evil_key": "x"})

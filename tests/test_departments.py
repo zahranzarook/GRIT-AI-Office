@@ -43,7 +43,7 @@ class DepartmentTests(unittest.TestCase):
 
     def test_starter_departments(self):
         deps = {d["id"]: d for d in store.departments()}
-        self.assertEqual(list(deps), ["content", "marketing", "notes", "management"])
+        self.assertEqual(list(deps), ["content", "marketing", "management"])
         self.assertEqual(deps["content"]["members"], ["researcher", "writer", "creative", "editor"])
         video = deps["content"]["teams"][0]
         self.assertEqual(video["output"], "video")
@@ -128,6 +128,19 @@ class DepartmentTests(unittest.TestCase):
     def test_unknown_team(self):
         with self.assertRaises(RuntimeError):
             agent.run_department(lambda s: None, "marketing", "nope")
+
+
+class ReadyHiresTest(unittest.TestCase):
+    def test_ready_hires_are_not_in_a_new_office(self):
+        from core import store
+        starters = {b["id"] for b in store.DEFAULT_BOTS}
+        self.assertEqual(len(starters), 7)
+        for h in store.READY_HIRES:
+            self.assertNotIn(h["id"], starters)
+            self.assertTrue(h["name"] and h["role"] and h["task"])
+        members = {m for d in store.DEFAULT_DEPARTMENTS for m in d["members"]}
+        steps = {s for d in store.DEFAULT_DEPARTMENTS for t in d["teams"] for s in t["steps"]}
+        self.assertTrue((members | steps) <= starters)
 
 
 if __name__ == "__main__":

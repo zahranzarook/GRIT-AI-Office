@@ -702,7 +702,13 @@ function newHire(text = "") {
     <h2>New hire</h2><div class="sub">Describe the job like you'd brief a new employee. Your assistant designs the bot; you review it and press Hire.</div>
     <div class="field"><label>What should they do?</label><textarea id="hDesc" rows="5" placeholder="e.g. Every week, find … and put it in an Excel sheet …">${esc(text)}</textarea></div>
     <div class="field"><label>Ideas</label><div class="hire-ideas">${ideas.map(i => `<button class="chip">${esc(i)}</button>`).join("")}</div></div>
-    <div class="sheet-actions"><button class="pill-btn" id="hManual">Set up manually</button><button class="pill-btn accent" id="hGo">✨ Design this hire</button></div>`);
+    <div class="sheet-actions"><button class="pill-btn" id="hManual">Set up manually</button><button class="pill-btn accent" id="hGo">✨ Design this hire</button></div>
+    ${(S.ready_hires || []).length ? `<div class="field ready-hires"><label>Or add a ready-made hire</label>
+      ${S.ready_hires.map(h => { const has = S.bots.some(x => x.id === h.id); return `<div class="rh">
+        <span class="rh-ico" style="background:${esc(h.color)}22">${esc(h.emoji)}</span>
+        <span class="rh-txt"><b>${esc(h.name)} · ${esc((h.title || "").toLowerCase().replace(/(^|[\s&])\w/g, m => m.toUpperCase()))}</b><small>${esc((BOT_ABOUT[h.id] || [botAbout(h).about])[0])}</small></span>
+        <button class="pill-btn" data-rh="${esc(h.id)}" ${has ? "disabled" : ""}>${has ? "In your office" : "Add"}</button></div>`; }).join("")}</div>` : ""}`);
+  $$("[data-rh]").forEach(x => x.onclick = () => editBot(null, JSON.parse(JSON.stringify(S.ready_hires.find(h => h.id === x.dataset.rh)))));
   $$(".hire-ideas .chip").forEach(c => c.onclick = () => { $("#hDesc").value = c.textContent; $("#hDesc").focus(); });
   $("#hManual").onclick = () => editBot(null);
   $("#hGo").onclick = async () => {
@@ -789,6 +795,8 @@ const BOT_ABOUT = {
   creative: ["Turns an approved script into a full video brief: what's said and shown in every scene, plus captions.", "A Word video brief, ready for the video editor.", "Make a video brief from this script: …"],
   editor: ["Makes a finished video from a description, a script, or a folder of your pictures and clips.", "A finished video file in the brand's folder.", "Make a 30-second video about our new cinnamon rolls"],
   support: ["Drafts friendly, accurate replies and FAQs to customer messages, from your own documents and notes.", "Reply drafts saved as a Word document.", "Reply to this customer asking about delivery times: …"],
+  quotes: ["Turns a client's request into a clear quote or proposal with what's included, prices, timing and terms. Leaves a gap where a price isn't known.", "A quote or proposal saved as a Word document, for you to check before sending.", "Quote for a café that wants a 5-page website with online menu, by March"],
+  competitors: ["Visits the competitor websites you list and sums up their services, prices and offers, and what changed since last time.", "A one-page summary saved as a Word document.", "Check bakeryone.ae and sweetcrumbs.com"],
 };
 function botAbout(b) {
   const a = BOT_ABOUT[b.id];
