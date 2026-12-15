@@ -6,7 +6,8 @@
 4. Starts the office, then opens its window:
      Windows  → Microsoft Edge in app mode (always there on Windows 10/11; voice input works)
      Mac      → Chrome / Edge / Brave in app mode if installed, else a native window (pywebview), else Safari
-   If the office is already running, it just opens the window again.
+   If the office is already running, it just opens the window again. If the one running is a different version (an
+   older office left running when a new version was installed), it is stopped and the installed version starts.
 5. Custom mode (the owner's AI agent may change the code): runs the owner's copy instead. If that copy doesn't
    start, it opens the official version and says so, so a bad change can never lock the owner out.
 """
@@ -36,9 +37,9 @@ def data_dir():
     return os.path.expanduser("~/.local/share/grit-ai-office")
 
 
-def version():
+def version(root=None):
     try:
-        return json.load(open(os.path.join(APP, "packaging", "version.json")))["version"]
+        return json.load(open(os.path.join(root or APP, "packaging", "version.json")))["version"]
     except Exception:
         return "dev"
 
@@ -96,6 +97,50 @@ def running():
             return True
     except OSError:
         return False
+
+
+def running_office():
+    """(version, token) of the office already running on the port; version is "" for offices too old to say, and
+    None when what's on the port isn't an office (or doesn't answer)."""
+    import re
+    import urllib.request
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open("http://127.0.0.1:%d/" % PORT, timeout=4) as r:
+            v = r.headers.get("X-Grit-Version") or ""
+            page = r.read(400_000).decode("utf-8", "ignore")
+    except Exception:
+        return None, ""
+    m = re.search(r'GRIT_TOKEN = "([^"]+)"', page)
+    return (v, m.group(1)) if m else (None, "")
+
+
+def stop_office(token):
+    """Ask the running office to quit (Settings › Quit does the same); on a Mac, end it if it doesn't. True when gone."""
+    import urllib.request
+    try:
+        req = urllib.request.Request("http://127.0.0.1:%d/api/quit" % PORT, data=b"{}", method="POST",
+                                     headers={"Content-Type": "application/json", "X-Grit-Token": token})
+        urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=4).read()
+    except Exception:
+        pass
+    for _ in range(50):
+        if not running():
+            return True
+        time.sleep(0.2)
+    if not IS_WIN:
+        try:
+            pids = subprocess.run(["lsof", "-nP", "-t", "-iTCP:%d" % PORT, "-sTCP:LISTEN"], capture_output=True,
+                                  text=True, timeout=10).stdout.split()
+            for pid in pids:
+                os.kill(int(pid), 15)
+        except Exception:
+            pass
+        for _ in range(50):
+            if not running():
+                return True
+            time.sleep(0.2)
+    return not running()
 
 
 def browsers():
@@ -185,6 +230,12 @@ def main():
             if not running():
                 break
             time.sleep(0.2)
+    if running() and not restart:
+        # An office left running from before an update would keep its old code while showing the new screens
+        # (buttons that answer "404"). If it's a different version from the one installed, replace it.
+        v, token = running_office()
+        if v is not None and v != version(custom_code()):
+            stop_office(token)
     if running():  # already open: show the window again
         if not open_window(url):
             webbrowser.open(url)

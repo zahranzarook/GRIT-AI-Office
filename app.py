@@ -32,6 +32,18 @@ def has_module(name):
         return False
 
 
+def _run_version():
+    """The version of the code this office runs (the custom copy's own in Custom mode)."""
+    try:
+        with open(os.path.join(store.APP_DIR, "packaging", "version.json"), encoding="utf-8") as f:
+            return json.load(f).get("version") or ""
+    except Exception:
+        return ""
+
+
+RUN_VERSION = _run_version()
+
+
 # When the trial has ended without a product key the office is locked: only these still work
 LOCKED_OK = {"/api/license/activate", "/api/license/remove", "/api/license/release", "/api/license/check", "/api/quit",
              "/api/maintain/report", "/api/maintain/update", "/api/maintain/install", "/api/factory/plan", "/api/factory/reset",
@@ -104,6 +116,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Grit-Version", RUN_VERSION)  # the launcher replaces an older office still running
             self.end_headers()
             self.wfile.write(page)
             return
