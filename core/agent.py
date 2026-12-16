@@ -249,7 +249,13 @@ def quick_route(text):
             return {"action": "open_url", "target": target}
         if " and " not in target and len(target.split()) <= 3 and not find_bot(target):
             return {"action": "open_app", "target": target}
-    bot = find_bot(t)  # "content creator, make a 10 minute horizontal video about ..." → the whole team on that video
+    bot = find_bot(t)
+    if bot:  # "Zane, what did you do today?" / "@Mateo did anyone reply?" → he answers from his own work record
+        from . import workmem
+        rest = re.sub(r"^\s*@?%s\b\s*[,:\-]?\s*" % re.escape(bot["name"].lower()), "", t + ("?" if text.strip().endswith("?") else ""))
+        if rest != t and workmem.is_question(rest):
+            return {"action": "ask_bot", "target": bot["id"]}
+    # "content creator, make a 10 minute horizontal video about ..." → the whole team on that video
     if bot and bot.get("tool") == "research_write" and re.search(r"\b(video|reel|reels|short|shorts|youtube|episode)\b", t) \
             and len(t.split()) > 4:
         return {"action": "run_bot", "target": bot["id"], "task": text.strip()}
@@ -394,7 +400,10 @@ def persona(name):
         "emails and scripts; run the team; make Word and Excel files; summarise email; run scheduled work at set times.\n\n"
         "HOW YOU TALK: like a sharp, loyal personal assistant: first person, warm, confident, to the point. Replies are "
         "often spoken aloud, so keep everyday answers to 1-4 short sentences; use bullets only when asked for detail or a "
-        "list. No 'As an AI' disclaimers, no generic advice that wasn't asked for."
+        "list. No 'As an AI' disclaimers, no generic advice that wasn't asked for.\n\n"
+        "BE HONEST: never invent what you or a teammate did or found, or any names, numbers, prices or results. If you "
+        "don't know, say so and suggest asking that person directly (they can ask in chat, by name: '<name>, what did you do today?'). "
+        "If the request isn't clear, ask one short question."
         % (name, who, office, who, (who + ". " + biz) if biz else (who + "."), "\n".join(team) or "- (no bots yet)", brands)
     )
 
@@ -506,6 +515,12 @@ def handle_message(step, text):
         summary, mails, _parts = tools.summarize_emails(text, step=step)
         out["text"] = summary
         out["card"] = {"type": "email", "emails": mails}
+    elif action == "ask_bot":
+        from . import workmem
+        bot = next((b for b in store.bots() if b["id"] == target), None)
+        step("%s is answering" % (bot["name"] if bot else "Team member"))
+        out["text"] = ("%s: %s" % (bot["name"], workmem.answer(bot, text))) if bot else "I couldn't find that team member."
+        out["bot"] = target
     elif action == "run_bot":
         bot = next((b for b in store.bots() if b["id"] == target), None) or find_bot(text)
         if not bot:
@@ -1286,7 +1301,9 @@ def _old_team_check(bot, sub):
 MEETING = store.load("meeting", [])
 JOB_NAMES = {"research": "researcher", "write": "copywriter", "research_write": "researcher & content writer",
              "polish": "senior finisher (expands approved briefs with Gemini, saves Word files)", "email": "email guy (daily inbox summary)",
-             "manage": "the boss (checks everyone's work)", "agent": "new hire", "video": "video editor (turns scripts, voice-overs and photos into finished videos)", "chat": "team member"}
+             "manage": "the boss (checks everyone's work and writes the daily brief)", "agent": "new hire",
+             "spy": "competitor spy (checks the competitors the owner added: their websites and YouTube channels)",
+             "outreach": "outreach writer (writes personal emails and follow-ups to leads; the owner sends them)", "video": "video editor (turns scripts, voice-overs and photos into finished videos)", "chat": "team member"}
 
 
 def clear_meeting():
@@ -1323,19 +1340,23 @@ def _meeting_turns(step, text, speakers, bots):
         set_status(b["id"], "talking", "In the meeting")
         brand = store.brand(b.get("brand", ""))
         boss = b.get("tool") == "manage" and len(speakers) > 1
+        from . import workmem
         sys = ("%s\nYou're in a team meeting at the office with the owner (your boss). "
                "The team: %s. Your job: %s%s.\n"
                "Reply as %s in 2-4 short, natural sentences, like speaking in a meeting. Speak from your job's angle, "
                "add something new rather than repeating teammates, and if there's work for you, say exactly what you'll do. "
-               "Don't start with your name. %s%s") % (
+               "Questions about your work (what you did, what you found, whether you can do something) are answered from "
+               "your work record only. Don't start with your name. %s%s\n\n%s\nYOUR WORK RECORD (the truth; nothing else "
+               "happened):\n%s") % (
             b.get("role", ""), team, JOB_NAMES.get(b.get("tool"), "team member"),
             (" for " + brand["name"]) if brand else "", b["name"], llm.language_rule(text),
             (" You're the boss and you speak last: react to what the team said, decide, and assign one clear task "
-             "to each person by name.") if boss else "")
+             "to each person by name. Only assign work that fits their jobs, and don't repeat claims a teammate couldn't "
+             "back up.") if boss else "", workmem.RULES, workmem.record(b))
         try:
             reply = llm.chat([{"role": "system", "content": sys},
                               {"role": "user", "content": "Meeting so far:\n" + _transcript() + "\n\nYour turn, %s." % b["name"]}],
-                             temperature=0.8)
+                             temperature=0.4)
             reply = re.sub(r"^\**%s\**\s*[:\-–]\s*" % re.escape(b["name"]), "", reply.strip(), flags=re.I)
         except Exception as e:
             reply = "(couldn't answer: %s)" % e
