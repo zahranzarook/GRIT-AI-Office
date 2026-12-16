@@ -60,6 +60,34 @@ class WorkMemoryTest(unittest.TestCase):
         self.assertIn("Leads for Sunny Bakes (brand: Sunny Bakes) - files: Leads.xlsx", rec)
         self.assertNotIn("Not mine", rec)
 
+    def test_team_handoffs(self):
+        bots = [b for b in store.bots() if b.get("tool") not in ("spy", "outreach", "manage")][:3]
+        a, b, c = bots
+        t = datetime.datetime.now().strftime("%Y-%m-%d")
+        store.save("runs", [  # newest first, like the office keeps them
+            {"bot": c["id"], "title": "Idea to video", "at": t + " 09:30", "status": "error", "preview": "No model", "run": "r9", "step": c["name"]},
+            {"bot": b["id"], "title": "Idea to video", "at": t + " 09:20", "status": "done", "path": "/x/Script.docx", "run": "r9", "step": b["name"]},
+            {"bot": a["id"], "title": "Idea to video", "at": t + " 09:10", "status": "done", "run": "r9", "step": a["name"]},
+            {"bot": "", "title": "Idea to video", "at": t + " 09:00", "status": "done", "run": "r9", "step": "Started"}])
+        rec_b = workmem.record(b)
+        self.assertIn("received from: %s" % a["name"], rec_b)
+        self.assertIn("passed to: %s" % c["name"], rec_b)
+        self.assertIn("received from: the owner or a schedule", workmem.record(a))
+        rec_c = workmem.record(c)
+        self.assertIn("FAILED: No model", rec_c)
+        self.assertIn("passed to: nobody", rec_c)
+
+    def test_rules_cover_others_and_talk(self):
+        for must in ("You don't have your teammates' records", "what you received and from whom", "Talking isn't working",
+                     "Never call failed or stopped work done", "never send emails"):
+            self.assertIn(must, workmem.RULES)
+
+    def test_new_hire_knows_his_job(self):
+        hire = {"id": "h1", "name": "Omar", "tool": "agent", "task": "Every Monday, list 5 trending topics for Sunny Bakes"}
+        rec = workmem.record(hire)
+        self.assertIn("Your job (as the owner described it): Every Monday", rec)
+        self.assertIn("you work on your own", rec)
+
     def test_answer_is_grounded(self):
         zane = self.bot("spy")
         reply = workmem.answer(zane, "Did you find anything on my competitors?")
