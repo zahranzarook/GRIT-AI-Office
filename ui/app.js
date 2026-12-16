@@ -28,7 +28,11 @@ const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 async function api(path, body) {
   const opts = { headers: { "X-Grit-Token": window.GRIT_TOKEN } };
   if (body !== undefined) { opts.method = "POST"; opts.body = JSON.stringify(body); opts.headers["Content-Type"] = "application/json"; }
-  const r = await fetch(path, opts);
+  let r;
+  try { r = await fetch(path, opts); }
+  catch (e) {  // no answer at all: the office behind this window has stopped (quit, crashed, or a new version installed)
+    throw new Error("The office isn't running right now. Close this window and open GRIT AI Office again.");
+  }
   if (r.status === 403) { location.reload(); throw new Error("The office restarted, reloading…"); } // new session code after a restart
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || ("Request failed (" + r.status + ")"));
