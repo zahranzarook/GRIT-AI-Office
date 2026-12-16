@@ -701,7 +701,12 @@ def guess_host(user):
 
 
 def _keyring():
-    """The computer's own password store: Keychain on a Mac, Credential Manager on Windows (via the keyring package)."""
+    """The computer's own password store through the keyring package: Credential Manager on Windows.
+    Not used on a Mac: there the Keychain ties each saved item to the exact program that saved it, and the office's
+    bundled Python changes with every update (unsigned), so macOS would ask for the login password after each update.
+    On a Mac the office uses Apple's own `security` tool instead, which never changes: one "Always Allow" lasts."""
+    if IS_MAC:
+        return None
     try:
         import keyring
         from keyring.backends import fail
