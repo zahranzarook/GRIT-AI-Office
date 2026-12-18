@@ -121,6 +121,12 @@ class PackageTests(unittest.TestCase):
         stage = tempfile.mkdtemp(prefix="aio-msix-")
         try:
             os.makedirs(os.path.join(stage, "app", "packaging"))
+            unused = os.path.join(stage, make_msix.UNUSED[0])
+            os.makedirs(unused)
+            with open(os.path.join(unused, "[Content_Types].xml"), "w") as f:
+                f.write("<Types/>")
+            with open(os.path.join(os.path.dirname(unused), "default.docx"), "wb") as f:
+                f.write(b"PK")
             shutil.copyfile(os.path.join(ROOT, "packaging", "version.json"), os.path.join(stage, "app", "packaging", "version.json"))
             env = {"MSIX_NAME": "12345GRIT.GRITAIOffice", "MSIX_PUBLISHER": "CN=ABC-123", "MSIX_PUBLISHER_NAME": "GRIT & Co"}
             self.assertFalse(make_msix.prepare(stage, "0.10.5", env))
@@ -134,6 +140,12 @@ class PackageTests(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(stage, "python", "Lib", "site-packages", "grit_office_start.py")))
             with open(os.path.join(stage, "app", "packaging", "version.json")) as f:
                 self.assertEqual(json.load(f)["channel"], "msstore")
+            self.assertFalse(os.path.exists(unused))  # MakeAppx refuses its "[Content_Types].xml"
+            self.assertTrue(os.path.isfile(os.path.join(os.path.dirname(unused), "default.docx")))
+            with open(os.path.join(stage, "app", "x[1].txt"), "w") as f:
+                f.write("x")
+            with self.assertRaises(ValueError):
+                make_msix.drop_unpackable(stage)
         finally:
             shutil.rmtree(stage, ignore_errors=True)
 

@@ -72,6 +72,24 @@ def make_logos(icon, folder):
         canvas.save(os.path.join(folder, file))
 
 
+# Copies of folders that a package can't hold, because a file name in them is reserved by the package format
+# (e.g. "[Content_Types].xml"). Nothing uses them: python-docx reads templates\default.docx, not its unpacked copy.
+UNUSED = (os.path.join("python", "Lib", "site-packages", "docx", "templates", "default-docx-template"),)
+
+
+def drop_unpackable(stage):
+    """Remove the unused folders above, then stop if any other file name has [ or ] (MakeAppx refuses them)."""
+    for rel in UNUSED:
+        shutil.rmtree(os.path.join(stage, rel), ignore_errors=True)
+    bad = []
+    for folder, dirs, files in os.walk(stage):
+        for name in dirs + files:
+            if "[" in name or "]" in name:
+                bad.append(os.path.relpath(os.path.join(folder, name), stage))
+    if bad:
+        raise ValueError("these names can't go in a Store package: " + ", ".join(sorted(bad)[:10]))
+
+
 def mark_store(stage):
     path = os.path.join(stage, "app", "packaging", "version.json")
     with open(path, encoding="utf-8") as f:
@@ -89,6 +107,7 @@ def prepare(stage, version, env=None):
     os.makedirs(site, exist_ok=True)
     shutil.copyfile(os.path.join(HERE, "grit_office_start.py"), os.path.join(site, "grit_office_start.py"))
     mark_store(stage)
+    drop_unpackable(stage)
     return test
 
 
