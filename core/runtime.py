@@ -17,6 +17,26 @@ IS_WIN = os.name == "nt"
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+_STORE = {}
+STORE_NOTE = "This isn't in the Microsoft Store version of GRIT AI Office."
+
+
+def ms_store():
+    """True in the Microsoft Store version (an MSIX package). Windows keeps that app's folder read-only and the Store
+    installs its updates, so the office doesn't update itself, change its own code, install Python packages or run
+    other programs' installers there. The Store build marks itself in packaging/version.json ("channel": "msstore");
+    a copy running from Windows' packaged-apps folder counts too."""
+    if "ms" not in _STORE:
+        import json
+        try:
+            with open(os.path.join(APP_DIR, "packaging", "version.json"), encoding="utf-8") as f:
+                channel = json.load(f).get("channel", "")
+        except Exception:
+            channel = ""
+        _STORE["ms"] = channel == "msstore" or (IS_WIN and "\\windowsapps\\" in APP_DIR.lower())
+    return _STORE["ms"]
+
+
 def runtime_dirs():
     """Folders with the app's own tools (bundled Node.js), then the usual places people install them."""
     out = []

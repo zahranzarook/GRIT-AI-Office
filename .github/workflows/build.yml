@@ -84,8 +84,9 @@ jobs:
           retention-days: 30
 
   windows:
-    name: Windows installer
-    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.event.head_commit.message, 'Release v') || github.event_name == 'workflow_dispatch'
+    name: Windows installer and Store package
+    # Also runs for changes on a claude/msstore branch, to check the Store package builds (no Mac minutes).
+    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.event.head_commit.message, 'Release v') || github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'claude/msstore')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -104,11 +105,22 @@ jobs:
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Partner Center → the app → Product identity. Set them as repository variables (Settings → Secrets and
+          # variables → Actions → Variables). Without them the Store package uses test values.
+          MSIX_NAME: ${{ vars.MSIX_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_NAME: ${{ vars.MSIX_PUBLISHER_NAME }}
         run: ./packaging/windows/build.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: windows
           path: dist/*.exe
+          retention-days: 30
+      # For uploading to Partner Center by hand. Never published: the release and publish jobs leave it out.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: msstore
+          path: dist/*.msix
           retention-days: 30
 
   release:
@@ -124,7 +136,9 @@ jobs:
           path: out
       - uses: softprops/action-gh-release@v2
         with:
-          files: out/**/*
+          files: |
+            out/mac-*/*
+            out/windows/*
           draft: false
           body: |
             GRIT AI Office ${{ github.ref_name }} (beta, not yet signed).

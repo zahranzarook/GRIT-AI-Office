@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Microsoft Store package's description. packaging/windows/msix/make_msix.py fills in the values in double braces:
+     the three Identity values come from Partner Center (the app's Product identity page), the version from version.json. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap10 rescap">
+
+  <Identity Name="{{NAME}}" Publisher="{{PUBLISHER}}" Version="{{VERSION}}" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>GRIT AI Office</DisplayName>
+    <PublisherDisplayName>{{PUBLISHER_NAME}}</PublisherDisplayName>
+    <Logo>assets\StoreLogo.png</Logo>
+    <Description>A team of AI agents that works on your computer.</Description>
+  </Properties>
+
+  <Dependencies>
+    <!-- 10.0.19041 (Windows 10 version 2004): the first Windows that passes start-up parameters (uap10:Parameters). -->
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <!-- The same start as the Windows installer's shortcut: the bundled Python runs packaging/launcher.py
+         (through python\Lib\site-packages\grit_office_start.py, so no folder path is needed here). -->
+    <Application Id="GRITAIOffice" Executable="python\pythonw.exe" EntryPoint="Windows.FullTrustApplication"
+                 uap10:Parameters="-m grit_office_start">
+      <uap:VisualElements DisplayName="GRIT AI Office" Description="A team of AI agents that works on your computer."
+                          BackgroundColor="transparent" Square150x150Logo="assets\Square150x150Logo.png"
+                          Square44x44Logo="assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <!-- A desktop (Win32) app: the office runs as a normal program with the signed-in user's rights. -->
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

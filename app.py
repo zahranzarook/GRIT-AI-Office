@@ -512,7 +512,9 @@ class Handler(BaseHTTPRequestHandler):
             from core import maintain
             act = path.rsplit("/", 1)[1]
             if act in ("custom", "agent", "snapshot", "restore"):  # Developer mode needs a paid product key
-                from core import license
+                from core import license, runtime
+                if runtime.ms_store():  # and the direct download: the Store version's code is locked
+                    return self.send_json({"error": maintain.STORE_CUSTOM}, 403)
                 if not license.developer_allowed():
                     return self.send_json({"error": "Developer mode comes with the GRIT AI Office Developer licence.", "developer": True}, 402)
             if act == "custom":

@@ -67,6 +67,9 @@ def _need(*mods):
         except ImportError:
             missing.append(pkg)
     if missing:
+        from . import runtime
+        if runtime.ms_store():  # the Store version ships its packages and installs none
+            raise RuntimeError(runtime.STORE_NOTE)
         user = [] if (os.environ.get("PIP_TARGET") or sys.prefix != getattr(sys, "base_prefix", sys.prefix)) else ["--user"]  # GRIT runs in its own venv
         subprocess.run([sys.executable, "-m", "pip", "install", "--quiet"] + user + missing, check=False, timeout=1800)
 

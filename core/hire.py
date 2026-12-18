@@ -59,6 +59,9 @@ def _xl():
     try:
         import openpyxl  # noqa: F401
     except ImportError:
+        from . import runtime
+        if runtime.ms_store():  # the Store version ships its packages and installs none
+            raise RuntimeError(runtime.STORE_NOTE)
         user = [] if (os.environ.get("PIP_TARGET") or sys.prefix != getattr(sys, "base_prefix", sys.prefix)) else ["--user"]
         subprocess.run([sys.executable, "-m", "pip", "install", "--quiet"] + user + ["openpyxl"], capture_output=True, timeout=600)
         import importlib

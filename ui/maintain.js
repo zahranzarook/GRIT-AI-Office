@@ -25,7 +25,8 @@
     try { await get(check !== false); } catch (e) { return openSheet(`<h2>Updates</h2><div class="sub">${esc(e.message)}</div>`); }
     const u = M.update, custom = M.mode === "custom";
     let body;
-    if (u.available && !custom) body = `<div class="mt-card"><b>Version ${esc(u.version)} is available</b><span class="hint">You have ${esc(M.version)}.</span>
+    if (M.ms_store) body = `<div class="mt-card"><b>Updates come from the Microsoft Store</b><span class="hint">The Store installs new versions of GRIT AI Office for you. Your agents, departments, brands, videos and settings stay as they are.</span></div>`;
+    else if (u.available && !custom) body = `<div class="mt-card"><b>Version ${esc(u.version)} is available</b><span class="hint">You have ${esc(M.version)}.</span>
         ${u.notes ? `<div class="mt-notes">${esc(u.notes)}</div>` : ""}
         <span class="hint">${u.can_install ? "The office downloads it, installs it and restarts by itself in a minute or two." : "Download the new installer and open it."} Your agents, departments, brands, videos and settings stay as they are.</span>
         <div class="sheet-actions">${u.can_install ? `<button class="pill-btn accent" id="muInstall">Update now</button>` : `<button class="pill-btn accent" id="muGet">⬇ Download version ${esc(u.version)}</button>`}</div></div>`;
@@ -34,9 +35,9 @@
         <div class="sheet-actions"><button class="pill-btn" id="muDev">Open Developer</button></div></div>`;
     else body = `<div class="mt-card"><b>${u.error ? "Couldn't check right now" : "You're up to date"}</b><span class="hint">${esc(u.error || "Version " + M.version + " is the latest.")}</span></div>`;
     openSheet(`<h2>Updates</h2><div class="sub">Version ${esc(M.version)} · ${custom ? "Custom mode" : "Standard mode"}</div>${body}
-      <span class="hint" style="display:block;margin-top:10px">The office checks for a new version when it starts, by reading one small file online. Nothing about you or your work is sent.</span>
-      <div class="sheet-actions"><button class="pill-btn" id="muCheck">Check again</button></div>`);
-    $("#muCheck").onclick = () => openUpdates(true);
+      ${M.ms_store ? "" : `<span class="hint" style="display:block;margin-top:10px">The office checks for a new version when it starts, by reading one small file online. Nothing about you or your work is sent.</span>
+      <div class="sheet-actions"><button class="pill-btn" id="muCheck">Check again</button></div>`}`);
+    if ($("#muCheck")) $("#muCheck").onclick = () => openUpdates(true);
     if ($("#muGet")) $("#muGet").onclick = async () => { await api("/api/maintain/update", {}); toast("Download started in your browser"); };
     if ($("#muInstall")) $("#muInstall").onclick = installNow;
     if ($("#muDev")) $("#muDev").onclick = () => openDeveloper();
@@ -96,7 +97,10 @@
     let html = `<h2>Developer</h2><div class="sub">Let your own AI agent change this office, the way a developer would.</div>
       <div class="mt-modes">${modeCard("standard", "Standard", "The official version. Code is locked. New versions install with one click.", !custom)}
         ${modeCard("custom", "Custom", "Your AI agent can change anything. Official updates pause. You can come back any time.", custom)}</div>`;
-    if (!custom && !M.developer_allowed) {
+    if (!custom && M.ms_store) {
+      html += `<div class="mt-card"><b>Developer mode is in the download from grittech.io</b>
+        <span class="hint">In the Microsoft Store version, Windows keeps the office's code locked, so your own AI agent can't change it. With a Developer licence, install GRIT AI Office from your grittech.io account to use Developer mode. Your Developer key works there.</span></div>`;
+    } else if (!custom && !M.developer_allowed) {
       html += `<div class="mt-card dv-unlock"><span class="dv-tag">Developer mode</span>
         <b class="dv-title">Take full control of your office.</b>
         <span class="dv-copy">Hand the keys to your own AI agent. Connect Claude Code, Codex, Gemini or Cursor, say what you want in plain English, and watch it rebuild your office around the way you work: new departments, new tools, your own look. No limits, and no waiting for our next update.</span>
@@ -153,7 +157,7 @@
   async function openReport(prefill) {
     let details = "";
     try { details = (await api("/api/report/preview")).details; } catch (e) {}
-    openSheet(`<h2>Report a problem</h2><div class="sub">Tell us what went wrong and we'll look into it.</div>
+    openSheet(`<h2>Report a problem</h2><div class="sub">Tell us what went wrong, or report something an AI teammate wrote that's harmful or inappropriate, and we'll look into it.</div>
       <div class="field"><label>What happened?</label><textarea id="rpWhat" style="min-height:110px" placeholder="What you did, what you expected, and what happened instead.">${esc(prefill || "")}</textarea></div>
       <div class="field"><label>Your email (for a reply)</label><input id="rpMail" type="email" placeholder="you@example.com"></div>
       <label class="switch"><span>Include technical details (version, system, recent errors)</span><input type="checkbox" id="rpInc" checked><span class="k"></span></label>
@@ -253,7 +257,7 @@
         <div class="lk-or"><span>Want it for good?</span></div>
         ${buyBtns("lk-full")}
         ${plansNote.replace("</p>", " Already bought it? Paste your product key above instead.</p>")}
-        <p class="lk-small">One free trial per computer. GRIT only sees an anonymous code for this computer, never your files. Need help? <a href="mailto:${esc((M && M.support_email) || "hello@grittech.io")}">${esc((M && M.support_email) || "hello@grittech.io")}</a> · <a href="#" id="lkQuit">Quit</a></p></div>`;
+        <p class="lk-small">One free trial per computer. GRIT sees an anonymous code and the name of this computer, so you can see your keys in your account, never your files. Need help? <a href="mailto:${esc((M && M.support_email) || "hello@grittech.io")}">${esc((M && M.support_email) || "hello@grittech.io")}</a> · <a href="#" id="lkQuit">Quit</a></p></div>`;
       document.body.appendChild(d);
       showPrice(d);
       d.querySelector("#lkGo").onclick = async (ev) => {
@@ -314,11 +318,11 @@
       <div class="ab-links">
         <a href="https://grittech.io" target="_blank" rel="noopener"><span>Website</span><b>grittech.io</b></a>
         <a href="mailto:${esc(mail)}"><span>Support</span><b>${esc(mail)}</b></a>
-        <a href="https://github.com/zahranzarook/grit-ai-office-releases/releases" target="_blank" rel="noopener"><span>Downloads and what's new</span><b>All versions</b></a>
+        ${M && M.ms_store ? "" : `<a href="https://github.com/zahranzarook/grit-ai-office-releases/releases" target="_blank" rel="noopener"><span>Downloads and what's new</span><b>All versions</b></a>`}
       </div>
-      <div class="sheet-actions"><button class="pill-btn" id="abUpd">Check for updates</button><button class="pill-btn" id="abBug">Report a problem</button></div>
+      <div class="sheet-actions">${M && M.ms_store ? "" : `<button class="pill-btn" id="abUpd">Check for updates</button>`}<button class="pill-btn" id="abBug">Report a problem</button></div>
       <p class="ab-small">Made by GRIT Technologies FZE LLC, UAE. © ${new Date().getFullYear()} GRIT Technologies FZE LLC. All rights reserved.</p>`);
-    $("#abUpd").onclick = () => openUpdates(true);
+    if ($("#abUpd")) $("#abUpd").onclick = () => openUpdates(true);
     if ($("#abLic")) $("#abLic").onclick = (e) => { e.preventDefault(); openLicense(); };
     $("#abBug").onclick = () => openReport();
   }

@@ -912,6 +912,9 @@ def ensure_edge_tts():
         import edge_tts  # noqa: F401
         return True
     except ImportError:
+        from . import runtime
+        if runtime.ms_store():  # the Store version ships its packages and installs none
+            return False
         user = [] if (os.environ.get("PIP_TARGET") or sys.prefix != getattr(sys, "base_prefix", sys.prefix)) else ["--user"]
         subprocess.run([sys.executable, "-m", "pip", "install", "--quiet"] + user + ["edge-tts"], capture_output=True, timeout=600)
         try:
