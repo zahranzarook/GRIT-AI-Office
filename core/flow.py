@@ -109,6 +109,9 @@ def _playwright():
     try:
         from playwright.sync_api import sync_playwright  # noqa
     except ImportError:
+        from . import runtime
+        if runtime.ms_store():  # the Store version ships its packages and installs none
+            raise RuntimeError(runtime.STORE_NOTE)
         subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "playwright"], check=False, timeout=600)
         from playwright.sync_api import sync_playwright  # noqa
     return sync_playwright

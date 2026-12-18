@@ -6,11 +6,13 @@ import threading
 import time
 import uuid
 
-from . import db
+from . import db, runtime
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = db.DATA_DIR  # data/ next to the app (AI_OFFICE_DATA can move it, e.g. for tests)
 OUTPUT_DIR = os.path.join(APP_DIR, "outputs")
+if runtime.ms_store():  # the Store version's own folder is read-only: loose outputs go with the owner's files
+    OUTPUT_DIR = os.path.join(os.path.expanduser("~"), "AI Office Files", "Outputs")
 
 _lock = threading.RLock()
 

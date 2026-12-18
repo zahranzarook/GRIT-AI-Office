@@ -17,6 +17,7 @@ from . import db, runtime, store, system_scan
 
 OLLAMA_URLS = {"mac": "https://ollama.com/download/Ollama-darwin.zip",
                "win": "https://ollama.com/download/OllamaSetup.exe"}
+OLLAMA_PAGE = "https://ollama.com/download/windows"
 JOBS = {"engine": {"status": "idle", "step": "", "percent": 0, "error": ""},
         "video": {"status": "idle", "step": "", "percent": 0, "error": ""}}
 _lock = threading.Lock()
@@ -119,6 +120,16 @@ def _install_engine():
             shutil.rmtree(tmp, ignore_errors=True)
         _job("engine", step="Starting the AI engine", percent=92)
         subprocess.run(["open", "-g", target], capture_output=True, timeout=60)
+    elif plat == "win" and runtime.ms_store():
+        # A Store app doesn't run other programs' installers: the owner installs Ollama from its own page.
+        exe_app = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Ollama", "ollama app.exe")
+        if not os.path.isfile(exe_app):
+            import webbrowser
+            webbrowser.open(OLLAMA_PAGE)
+            raise RuntimeError("Install Ollama from the page that just opened in your browser (it's free), "
+                               "then come back here and press Check again.")
+        _job("engine", step="Starting the AI engine", percent=92)
+        subprocess.Popen([exe_app])
     elif plat == "win":
         tmp = tempfile.mkdtemp(prefix="ollama-")
         exe = os.path.join(tmp, "OllamaSetup.exe")

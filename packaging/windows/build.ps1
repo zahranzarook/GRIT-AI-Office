@@ -50,3 +50,17 @@ if (-not $Iscc) { throw "Inno Setup 6 isn't installed (choco install innosetup)"
 & $Iscc "/DAppVer=$Ver" "/DStage=$Stage" "$Root\packaging\windows\installer.iss"
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
 Get-ChildItem "$Out\*.exe" | ForEach-Object { Write-Host ("Built {0} ({1:N0} MB)" -f $_.Name, ($_.Length / 1MB)) }
+
+Write-Host "── Microsoft Store package (.msix)"
+# After the installer, because it changes the staged copy: the Store version updates through the Store, has no
+# Developer mode and installs no add-ons (see packaging/windows/msix/make_msix.py). The Store signs the package itself.
+# Partner Center's identity values come from MSIX_NAME, MSIX_PUBLISHER and MSIX_PUBLISHER_NAME (test values without them).
+& $Py "$Root\packaging\windows\msix\make_msix.py" $Stage $Ver
+if ($LASTEXITCODE -ne 0) { throw "getting the Store package ready failed" }
+$MakeAppx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" -ErrorAction SilentlyContinue |
+  Sort-Object FullName -Descending | Select-Object -First 1
+if (-not $MakeAppx) { throw "MakeAppx.exe isn't installed (it comes with the Windows SDK)" }
+$Msix = "$Out\GRIT-AI-Office-$Ver-msstore.msix"
+& $MakeAppx.FullName pack /d $Stage /p $Msix /o
+if ($LASTEXITCODE -ne 0) { throw "MakeAppx failed" }
+Write-Host ("Built {0} ({1:N0} MB)" -f (Split-Path $Msix -Leaf), ((Get-Item $Msix).Length / 1MB))

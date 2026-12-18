@@ -22,7 +22,7 @@ import traceback
 import urllib.request
 import zipfile
 
-from core import store
+from core import runtime, store
 
 IS_MAC, IS_WIN = sys.platform == "darwin", os.name == "nt"
 OFFICIAL = os.environ.get("AI_OFFICE_OFFICIAL") or store.APP_DIR       # the installed (official) code
@@ -144,8 +144,14 @@ def _write_guides(root):
             f.write(text)
 
 
+STORE_CUSTOM = ("Developer mode isn't in the Microsoft Store version, because Windows keeps that app's code locked. "
+                "With a Developer licence, use the GRIT AI Office download from your grittech.io account.")
+
+
 def go_custom():
     """Make the owner's copy (or reuse it) and switch on Custom mode. Takes effect after a restart."""
+    if runtime.ms_store():
+        raise PermissionError(STORE_CUSTOM)
     with _lock:
         m = mode_info()
         if not os.path.isfile(os.path.join(CUSTOM, "app.py")):
@@ -384,6 +390,9 @@ def check_updates(force=False):
         return UPDATE
     url = update_url()
     UPDATE["checked"] = time.time()
+    if runtime.ms_store():  # the Microsoft Store installs updates for its version
+        UPDATE.update(latest=None, error="")
+        return UPDATE
     if not url:
         UPDATE.update(latest=None, error="No update address set.")
         return UPDATE
@@ -426,7 +435,7 @@ def app_bundle():
 
 
 def can_install():
-    return bool(app_bundle()) and mode_info()["mode"] != "custom"
+    return bool(app_bundle()) and mode_info()["mode"] != "custom" and not runtime.ms_store()
 
 
 def _expected_hash(latest):
@@ -571,6 +580,7 @@ def status():
         "support_email": _vfile().get("support_email") or "",
         "buy_url": _vfile().get("buy_url") or "https://grittech.io",
         "developer_allowed": _developer_allowed(),
+        "ms_store": runtime.ms_store(),
     }
 
 
