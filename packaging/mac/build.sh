@@ -2,7 +2,8 @@
 # Build "GRIT AI Office.app" and a .dmg for one Mac architecture.
 #   bash packaging/mac/build.sh arm64|x86_64
 # Needs: macOS, curl, a Node.js folder in NODE_DIR (the build copies it into the app), GITHUB_TOKEN (optional).
-# No Apple Developer ID yet: the app is ad-hoc signed (required on Apple Silicon), not notarised.
+# Signing: with the Apple secrets (packaging/mac/MAC_SIGNING.md) the app and .dmg are signed with GRIT's Developer ID and
+# notarized by Apple (packaging/mac/sign_mac.sh); without them the app is ad-hoc signed, as before.
 set -euo pipefail
 ARCH="${1:-$(uname -m)}"
 case "$ARCH" in
@@ -111,16 +112,17 @@ WRONG="$(find "$APPB" -type f \( -perm -u+x -o -name '*.so' -o -name '*.dylib' \
 if [ -n "$WRONG" ]; then echo "Programs for the wrong chip:"; echo "$WRONG" | head -20; exit 1; fi
 echo "All programs match $ARCH"
 
-echo "── Signing (ad-hoc, no Developer ID yet)"
-codesign --force --deep --sign - "$APPB"
+echo "── Signing (Developer ID and Apple notarization when the Apple secrets are set, otherwise ad-hoc)"
+bash "$ROOT/packaging/mac/sign_mac.sh" app "$APPB"
 
 echo "── Disk image"
 STAGE="$OUT/dmg"; mkdir -p "$STAGE"
 cp -R "$APPB" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-cp "$ROOT/packaging/mac/How to open.txt" "$STAGE/" 2>/dev/null || true
+[ -n "${APPLE_CERT_P12_BASE64:-}" ] || cp "$ROOT/packaging/mac/How to open.txt" "$STAGE/" 2>/dev/null || true  # only the unsigned app needs it
 DMG="$OUT/GRIT-AI-Office-$VER-mac-$ARCH.dmg"
 hdiutil create -volname "$NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
 rm -rf "$STAGE"
+bash "$ROOT/packaging/mac/sign_mac.sh" dmg "$DMG"
 du -sh "$APPB" "$DMG"
 echo "Built $DMG"

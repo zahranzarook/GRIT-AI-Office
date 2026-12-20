@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- What the office's programs need under Apple's hardened runtime (required for notarization). packaging/mac/sign_mac.sh
+     gives these to the programs that run as their own process: the start program, the bundled Python and Node.js. -->
+<plist version="1.0"><dict>
+  <!-- Node.js (the video maker) compiles JavaScript as it runs. -->
+  <key>com.apple.security.cs.allow-jit</key><true/>
+  <!-- Python's ctypes and cffi make small pieces of machine code at run time (numpy, soundfile, keyring use them). -->
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
+  <!-- Add-ons that the office installs later (its own pylib folder) and the video maker's parts aren't signed by GRIT. -->
+  <key>com.apple.security.cs.disable-library-validation</key><true/>
+  <!-- Talking to the office with your voice (Info.plist explains why to the user). -->
+  <key>com.apple.security.device.audio-input</key><true/>
+  <!-- Opening apps and saving Numbers or Pages copies when the owner asks (Info.plist explains why). -->
+  <key>com.apple.security.automation.apple-events</key><true/>
+</dict></plist>
