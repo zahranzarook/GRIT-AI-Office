@@ -132,8 +132,8 @@ jobs:
           files: out/**/*
           draft: false
           body: |
-            GRIT AI Office ${{ github.ref_name }} (beta, not yet signed).
-            Mac: open the .dmg, drag the app to Applications, then right-click it › Open the first time.
+            GRIT AI Office ${{ github.ref_name }} (beta).
+            Mac: open the .dmg and drag the app to Applications. It is signed and notarized by Apple.
             Windows: run the setup; if Windows says "Windows protected your PC", press More info › Run anyway.
 
   publish:

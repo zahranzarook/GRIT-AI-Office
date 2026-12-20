@@ -119,7 +119,7 @@ echo "── Disk image"
 STAGE="$OUT/dmg"; mkdir -p "$STAGE"
 cp -R "$APPB" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-cp "$ROOT/packaging/mac/How to open.txt" "$STAGE/" 2>/dev/null || true
+[ -n "${APPLE_CERT_P12_BASE64:-}" ] || cp "$ROOT/packaging/mac/How to open.txt" "$STAGE/" 2>/dev/null || true  # only the unsigned app needs it
 DMG="$OUT/GRIT-AI-Office-$VER-mac-$ARCH.dmg"
 hdiutil create -volname "$NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
 rm -rf "$STAGE"

@@ -7,8 +7,7 @@
 Not sure which Mac you have? Apple menu › About This Mac › "Chip".
 
 ## Opening it the first time
-This early version isn't signed by Apple or Microsoft yet, so your computer asks once:
-- **Mac:** drag the app into Applications, then right-click it › **Open** › **Open**. (Or System Settings › Privacy & Security › **Open Anyway**.)
-- **Windows:** if you see "Windows protected your PC", click **More info** › **Run anyway**.
+- **Mac:** drag the app into Applications and open it. It is signed and notarized by Apple, so macOS only asks the usual "downloaded from the internet" question.
+- **Windows:** this version isn't signed by Microsoft yet, so Windows asks once: if you see "Windows protected your PC", click **More info** › **Run anyway**.
 
 The setup screens then guide you through the rest.
